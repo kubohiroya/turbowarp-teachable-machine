@@ -24,8 +24,8 @@ importers:
         specifier: ^0.11.5
         version: 0.11.5(react@18.3.1)
       '@kubohiroya/vite-plugin-turbowarp-extension':
-        specifier: ^0.12.0
-        version: 0.12.0(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.1)(yaml@2.9.1))
+        specifier: ^1.0.0
+        version: 1.0.0(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.1)(yaml@2.9.1))
       '@teachablemachine/image':
         specifier: 0.8.5
         version: 0.8.5(@tensorflow/tfjs@4.22.0(seedrandom@3.0.5))
@@ -240,8 +240,8 @@ packages:
       react-dom:
         optional: true
 
-  '@kubohiroya/vite-plugin-turbowarp-extension@0.12.0':
-    resolution: {integrity: sha512-N0coyfka5ACKxRpXRtaCeDS7AmiAxr0QkrSP8w7REB/4yqiFxiG2z0GePczCXYpKC+cvWP0+WgYJKp29NvUNCQ==}
+  '@kubohiroya/vite-plugin-turbowarp-extension@1.0.0':
+    resolution: {integrity: sha512-pNRv9mSfW6jn85vqxlYYpQqqDUrarv9Rf4xY51zHANppe8E+W/FP6ev0TQqLC6wF256OfQyUEyfev0x8OzjEFA==}
     engines: {node: '>=24'}
     peerDependencies:
       vite: '>=8.0.0'
@@ -1192,7 +1192,7 @@ snapshots:
     optionalDependencies:
       react: 18.3.1
 
-  '@kubohiroya/vite-plugin-turbowarp-extension@0.12.0(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.1)(yaml@2.9.1))':
+  '@kubohiroya/vite-plugin-turbowarp-extension@1.0.0(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.1)(yaml@2.9.1))':
     dependencies:
       acorn: 8.18.0
       magic-string: 1.4.5

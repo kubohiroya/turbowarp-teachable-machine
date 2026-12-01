@@ -1719,6 +1719,39 @@ describe('camera preview', () => {
     expect(extension.poseOverlaySvg.getAttribute('viewBox')).toBe('0 0 1920 1080');
   });
 
+  it('resizes the overlay on the same video and discards keypoints from the old frame size', async () => {
+    const stage = createElement();
+    const canvas = createElement('CANVAS');
+    const video = Object.assign(createElement('VIDEO'), {videoWidth: 640, videoHeight: 480});
+    const extension = new TMExtension({poseOverlay: true});
+    extension.webcam = {canvas, webcam: video};
+    extension.cameraRunning = extension.recognizing = true;
+    extension.model = {};
+    vi.spyOn(extension, 'findStageElement').mockReturnValue(stage);
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+
+    const keypoint = {part: 'nose', score: 1, position: {x: 50, y: 80}};
+    const recognition = {keypoints: [keypoint], prediction: []};
+    let finishOldFrame!: (result: typeof recognition) => void;
+    const oldFrame = new Promise<typeof recognition>((resolve) => { finishOldFrame = resolve; });
+    vi.spyOn(extension, 'recognizeFrame').mockReturnValueOnce(oldFrame).mockResolvedValue(recognition);
+
+    extension.attachPreviewToStage();
+    extension.renderPoseOverlay([keypoint]);
+    const nose = extension.poseOverlayJointElements.get('nose');
+    expect(nose.style.display).toBe('block');
+    const oldLoop = extension.loop();
+    Object.assign(video, {videoWidth: 480, videoHeight: 640});
+    finishOldFrame(recognition);
+    await oldLoop;
+
+    expect(extension.previewCanvas).toBe(video);
+    expect(extension.poseOverlaySvg.getAttribute('viewBox')).toBe('0 0 480 640');
+    expect(nose.style.display).toBe('none');
+    await extension.loop();
+    expect(nose.style.display).toBe('block');
+  });
+
   it('mirrors the video for the mode that leaves the readback canvas alone', () => {
     const stage = createElement();
     const canvas = createElement('CANVAS');

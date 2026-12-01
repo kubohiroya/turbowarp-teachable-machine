@@ -75,6 +75,8 @@ export declare function loadScript(src: string): Promise<void>;
 export declare function initializeCameraReadbackContext(canvas: unknown, _tensorflowBackend?: string | null): CanvasRenderingContext2D;
 export declare class TMExtension {
     [key: string]: any;
+    private poseOverlayViewportRevision;
+    private readonly handlePosePreviewResize;
     constructor(featureFlags?: Partial<FeatureFlags>, dependencies?: TMExtensionDependencies);
     private readonly fixedEditors;
     getInfo(): {

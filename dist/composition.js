@@ -1228,7 +1228,7 @@ function confidenceMultiplier(value) {
 //#region src/package-metadata.ts
 var packageMetadata = {
 	"name": "@kubohiroya/turbowarp-teachable-machine",
-	"version": "4.4.2",
+	"version": "4.4.3",
 	"devDependencies": {
 		"@tensorflow/tfjs": "4.22.0",
 		"@tensorflow/tfjs-backend-wasm": "4.22.0",
@@ -1548,6 +1548,8 @@ function initializeCameraReadbackContext(canvas, _tensorflowBackend) {
 	return context;
 }
 var TMExtension = class {
+	poseOverlayViewportRevision = 0;
+	handlePosePreviewResize = () => this.updatePoseOverlayViewBox();
 	constructor(featureFlags = {}, dependencies = {}) {
 		this.featureFlags = {
 			...FEATURE_FLAGS,
@@ -1799,6 +1801,7 @@ var TMExtension = class {
 			video.srcObject.getTracks().forEach((track) => track.stop());
 			video.srcObject = null;
 		}
+		this.previewCanvas?.removeEventListener?.("resize", this.handlePosePreviewResize);
 		this.previewCanvas?.parentNode?.removeChild(this.previewCanvas);
 		this.poseOverlaySvg?.parentNode?.removeChild(this.poseOverlaySvg);
 		this.previewCanvas = null;
@@ -2431,7 +2434,11 @@ var TMExtension = class {
 	refreshPreviewSource() {
 		if (!this.webcam || !this.previewStageElement) return;
 		const source = this.previewSourceElement();
-		if (!source || source === this.previewCanvas) return;
+		if (!source) return;
+		if (source === this.previewCanvas) {
+			this.updatePoseOverlayViewBox();
+			return;
+		}
 		this.previewCanvas?.parentNode?.removeChild(this.previewCanvas);
 		this.attachPreviewToStage();
 	}
@@ -2449,6 +2456,10 @@ var TMExtension = class {
 			const candidate = this.findLikelyStageCanvas();
 			if (candidate.parentElement === stage) stageCanvas = candidate;
 		} catch {}
+		if (this.previewCanvas !== canvas) {
+			this.previewCanvas?.removeEventListener?.("resize", this.handlePosePreviewResize);
+			if (this.featureFlags.poseOverlay && canvas === this.webcam.webcam) canvas.addEventListener?.("resize", this.handlePosePreviewResize);
+		}
 		this.previewCanvas = canvas;
 		this.previewStageElement = stage;
 		const overlay = this.ensurePoseOverlayElement();
@@ -2501,7 +2512,11 @@ var TMExtension = class {
 		const width = preview.videoWidth ?? preview.width;
 		const height = preview.videoHeight ?? preview.height;
 		if (!(width > 0) || !(height > 0)) return;
-		svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+		const viewBox = `0 0 ${width} ${height}`;
+		if (svg.getAttribute("viewBox") === viewBox) return;
+		this.poseOverlayViewportRevision += 1;
+		this.clearPoseOverlay();
+		svg.setAttribute("viewBox", viewBox);
 	}
 	updatePreviewStyle() {
 		const canvas = this.previewCanvas;
@@ -2601,12 +2616,14 @@ var TMExtension = class {
 			if (this.recognizing && this.model) {
 				const model = this.model;
 				const recognitionMode = this.recognitionMode;
+				const viewportRevision = this.poseOverlayViewportRevision;
 				const first = this.firstRecognitionMs === 0;
 				const startedAt = first ? performance.now() : 0;
 				const recognition = await this.trackPreparedModelOperation(model, this.recognizeFrame(model, recognitionMode));
 				if (generation !== this.loopGeneration || !this.cameraRunning || !this.recognizing || this.model !== model || this.recognitionMode !== recognitionMode) {} else {
 					if (first) this.firstRecognitionMs = Math.round(performance.now() - startedAt);
-					this.renderPoseOverlay(recognition.keypoints);
+					this.refreshPreviewSource();
+					if (this.poseOverlayViewportRevision === viewportRevision) this.renderPoseOverlay(recognition.keypoints);
 					this.applyPredictions(recognition.prediction);
 				}
 			}

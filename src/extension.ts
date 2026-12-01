@@ -391,6 +391,8 @@ export function initializeCameraReadbackContext(
 
 export class TMExtension {
   [key: string]: any;
+  private poseOverlayViewportRevision = 0;
+  private readonly handlePosePreviewResize = () => this.updatePoseOverlayViewBox();
 
   constructor(
     featureFlags: Partial<FeatureFlags> = {},
@@ -701,6 +703,7 @@ export class TMExtension {
       video.srcObject.getTracks().forEach((track) => track.stop());
       video.srcObject = null;
     }
+    this.previewCanvas?.removeEventListener?.('resize', this.handlePosePreviewResize);
     this.previewCanvas?.parentNode?.removeChild(this.previewCanvas);
     this.poseOverlaySvg?.parentNode?.removeChild(this.poseOverlaySvg);
     this.previewCanvas = null;
@@ -1451,7 +1454,11 @@ export class TMExtension {
   refreshPreviewSource() {
     if (!this.webcam || !this.previewStageElement) return;
     const source = this.previewSourceElement();
-    if (!source || source === this.previewCanvas) return;
+    if (!source) return;
+    if (source === this.previewCanvas) {
+      this.updatePoseOverlayViewBox();
+      return;
+    }
     this.previewCanvas?.parentNode?.removeChild(this.previewCanvas);
     this.attachPreviewToStage();
   }
@@ -1472,6 +1479,12 @@ export class TMExtension {
       if (candidate.parentElement === stage) stageCanvas = candidate;
     } catch {
       // Desktop Editor layouts can expose the wrapper directly without another discoverable canvas.
+    }
+    if (this.previewCanvas !== canvas) {
+      this.previewCanvas?.removeEventListener?.('resize', this.handlePosePreviewResize);
+      if (this.featureFlags.poseOverlay && canvas === this.webcam.webcam) {
+        canvas.addEventListener?.('resize', this.handlePosePreviewResize);
+      }
     }
     this.previewCanvas = canvas;
     this.previewStageElement = stage;
@@ -1532,7 +1545,11 @@ export class TMExtension {
     const width = preview.videoWidth ?? preview.width;
     const height = preview.videoHeight ?? preview.height;
     if (!(width > 0) || !(height > 0)) return;
-    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    const viewBox = `0 0 ${width} ${height}`;
+    if (svg.getAttribute('viewBox') === viewBox) return;
+    this.poseOverlayViewportRevision += 1;
+    this.clearPoseOverlay();
+    svg.setAttribute('viewBox', viewBox);
   }
 
   updatePreviewStyle() {
@@ -1634,6 +1651,7 @@ export class TMExtension {
       if (this.recognizing && this.model) {
         const model = this.model;
         const recognitionMode = this.recognitionMode;
+        const viewportRevision = this.poseOverlayViewportRevision;
         const first = this.firstRecognitionMs === 0;
         const startedAt = first ? performance.now() : 0;
         const recognition = await this.trackPreparedModelOperation(
@@ -1650,7 +1668,10 @@ export class TMExtension {
           // The old result is stale, but a still-running camera keeps its frame loop alive.
         } else {
           if (first) this.firstRecognitionMs = Math.round(performance.now() - startedAt);
-          this.renderPoseOverlay(recognition.keypoints);
+          this.refreshPreviewSource();
+          if (this.poseOverlayViewportRevision === viewportRevision) {
+            this.renderPoseOverlay(recognition.keypoints);
+          }
           this.applyPredictions(recognition.prediction);
         }
       }

@@ -65938,7 +65938,7 @@ var y9 = o((() => {})), BVe = /* @__PURE__ */ s(((e) => {
 	e.drawKeypoints = r.drawKeypoints, e.drawSkeleton = r.drawSkeleton, e.drawPoint = r.drawPoint, e.drawSegment = r.drawSegment, e.version = x9().version;
 })), w9 = /* @__PURE__ */ u(VVe(), 1), T9 = /* @__PURE__ */ u(KVe(), 1), E9 = {
 	name: "@kubohiroya/turbowarp-teachable-machine",
-	version: "4.4.2",
+	version: "4.4.3",
 	devDependencies: {
 		"@tensorflow/tfjs": "4.22.0",
 		"@tensorflow/tfjs-backend-wasm": "4.22.0",
@@ -67600,6 +67600,8 @@ function qHe(e, t) {
 	return n;
 }
 var JHe = class {
+	poseOverlayViewportRevision = 0;
+	handlePosePreviewResize = () => this.updatePoseOverlayViewBox();
 	constructor(e = {}, t = {}) {
 		this.featureFlags = {
 			...gHe,
@@ -67751,7 +67753,7 @@ var JHe = class {
 		let e = this.cameraLease;
 		this.cameraLease = null;
 		let t = this.webcam?.webcam;
-		e ? e.release() : t?.srcObject && (t.srcObject.getTracks().forEach((e) => e.stop()), t.srcObject = null), this.previewCanvas?.parentNode?.removeChild(this.previewCanvas), this.poseOverlaySvg?.parentNode?.removeChild(this.poseOverlaySvg), this.previewCanvas = null, this.previewStageElement = null, this.poseOverlaySvg = null, this.poseOverlayJointElements = /* @__PURE__ */ new Map(), this.poseOverlayBoneElements = [], this.latestPoseKeypoints = [], this.webcam = null, this.cameraRunning = !1, this.activeCameraDeviceId = "", this.activeCameraDeviceName = "", this.loopStarted = !1, this.loopGeneration += 1;
+		e ? e.release() : t?.srcObject && (t.srcObject.getTracks().forEach((e) => e.stop()), t.srcObject = null), this.previewCanvas?.removeEventListener?.("resize", this.handlePosePreviewResize), this.previewCanvas?.parentNode?.removeChild(this.previewCanvas), this.poseOverlaySvg?.parentNode?.removeChild(this.poseOverlaySvg), this.previewCanvas = null, this.previewStageElement = null, this.poseOverlaySvg = null, this.poseOverlayJointElements = /* @__PURE__ */ new Map(), this.poseOverlayBoneElements = [], this.latestPoseKeypoints = [], this.webcam = null, this.cameraRunning = !1, this.activeCameraDeviceId = "", this.activeCameraDeviceName = "", this.loopStarted = !1, this.loopGeneration += 1;
 	}
 	async startCamera() {
 		if (this.recognitionMode === "audio") throw Error("Teachable Machine: Audio mode uses the microphone through start recognition.");
@@ -68161,7 +68163,13 @@ var JHe = class {
 	refreshPreviewSource() {
 		if (!this.webcam || !this.previewStageElement) return;
 		let e = this.previewSourceElement();
-		e && e !== this.previewCanvas && (this.previewCanvas?.parentNode?.removeChild(this.previewCanvas), this.attachPreviewToStage());
+		if (e) {
+			if (e === this.previewCanvas) {
+				this.updatePoseOverlayViewBox();
+				return;
+			}
+			this.previewCanvas?.parentNode?.removeChild(this.previewCanvas), this.attachPreviewToStage();
+		}
 	}
 	previewSourceElement() {
 		let e = this.webcam?.webcam;
@@ -68175,7 +68183,7 @@ var JHe = class {
 			let t = this.findLikelyStageCanvas();
 			t.parentElement === e && (n = t);
 		} catch {}
-		this.previewCanvas = t, this.previewStageElement = e;
+		this.previewCanvas !== t && (this.previewCanvas?.removeEventListener?.("resize", this.handlePosePreviewResize), this.featureFlags.poseOverlay && t === this.webcam.webcam && t.addEventListener?.("resize", this.handlePosePreviewResize)), this.previewCanvas = t, this.previewStageElement = e;
 		let r = this.ensurePoseOverlayElement();
 		window.getComputedStyle(e).position === "static" && (e.style.position = "relative"), e.style.overflow = "hidden", Object.assign(t.style, {
 			position: "absolute",
@@ -68205,7 +68213,9 @@ var JHe = class {
 		let e = this.poseOverlaySvg, t = this.previewCanvas;
 		if (!e || !t) return;
 		let n = t.videoWidth ?? t.width, r = t.videoHeight ?? t.height;
-		n > 0 && r > 0 && e.setAttribute("viewBox", `0 0 ${n} ${r}`);
+		if (!(n > 0) || !(r > 0)) return;
+		let i = `0 0 ${n} ${r}`;
+		e.getAttribute("viewBox") !== i && (this.poseOverlayViewportRevision += 1, this.clearPoseOverlay(), e.setAttribute("viewBox", i));
 	}
 	updatePreviewStyle() {
 		let e = this.previewCanvas;
@@ -68270,8 +68280,8 @@ var JHe = class {
 		}
 		try {
 			if (this.previewCanvas && this.previewCanvas !== this.webcam.webcam && this.webcam.update(), this.refreshPreviewSource(), this.recognizing && this.model) {
-				let t = this.model, n = this.recognitionMode, r = this.firstRecognitionMs === 0, i = r ? performance.now() : 0, a = await this.trackPreparedModelOperation(t, this.recognizeFrame(t, n));
-				e !== this.loopGeneration || !this.cameraRunning || !this.recognizing || this.model !== t || this.recognitionMode !== n || (r && (this.firstRecognitionMs = Math.round(performance.now() - i)), this.renderPoseOverlay(a.keypoints), this.applyPredictions(a.prediction));
+				let t = this.model, n = this.recognitionMode, r = this.poseOverlayViewportRevision, i = this.firstRecognitionMs === 0, a = i ? performance.now() : 0, o = await this.trackPreparedModelOperation(t, this.recognizeFrame(t, n));
+				e !== this.loopGeneration || !this.cameraRunning || !this.recognizing || this.model !== t || this.recognitionMode !== n || (i && (this.firstRecognitionMs = Math.round(performance.now() - a)), this.refreshPreviewSource(), this.poseOverlayViewportRevision === r && this.renderPoseOverlay(o.keypoints), this.applyPredictions(o.prediction));
 			}
 		} catch (e) {
 			this.setLastError(e);

@@ -1722,7 +1722,13 @@ describe('camera preview', () => {
   it('resizes the overlay on the same video and discards keypoints from the old frame size', async () => {
     const stage = createElement();
     const canvas = createElement('CANVAS');
-    const video = Object.assign(createElement('VIDEO'), {videoWidth: 640, videoHeight: 480});
+    const videoEvents = new EventTarget();
+    const video = Object.assign(createElement('VIDEO'), {
+      videoWidth: 640,
+      videoHeight: 480,
+      addEventListener: vi.fn(videoEvents.addEventListener.bind(videoEvents)),
+      removeEventListener: vi.fn(videoEvents.removeEventListener.bind(videoEvents))
+    });
     const extension = new TMExtension({poseOverlay: true});
     extension.webcam = {canvas, webcam: video};
     extension.cameraRunning = extension.recognizing = true;
@@ -1737,11 +1743,16 @@ describe('camera preview', () => {
     vi.spyOn(extension, 'recognizeFrame').mockReturnValueOnce(oldFrame).mockResolvedValue(recognition);
 
     extension.attachPreviewToStage();
+    extension.attachPreviewToStage();
+    expect(video.addEventListener).toHaveBeenCalledOnce();
     extension.renderPoseOverlay([keypoint]);
     const nose = extension.poseOverlayJointElements.get('nose');
     expect(nose.style.display).toBe('block');
     const oldLoop = extension.loop();
     Object.assign(video, {videoWidth: 480, videoHeight: 640});
+    videoEvents.dispatchEvent(new Event('resize'));
+    expect(extension.poseOverlaySvg.getAttribute('viewBox')).toBe('0 0 480 640');
+    expect(nose.style.display).toBe('none');
     finishOldFrame(recognition);
     await oldLoop;
 
@@ -1750,6 +1761,9 @@ describe('camera preview', () => {
     expect(nose.style.display).toBe('none');
     await extension.loop();
     expect(nose.style.display).toBe('block');
+
+    extension.cleanupCameraResources();
+    expect(video.removeEventListener).toHaveBeenCalledWith('resize', video.addEventListener.mock.calls[0]?.[1]);
   });
 
   it('mirrors the video for the mode that leaves the readback canvas alone', () => {

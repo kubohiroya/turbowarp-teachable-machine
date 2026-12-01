@@ -392,6 +392,7 @@ export function initializeCameraReadbackContext(
 export class TMExtension {
   [key: string]: any;
   private poseOverlayViewportRevision = 0;
+  private readonly handlePosePreviewResize = () => this.updatePoseOverlayViewBox();
 
   constructor(
     featureFlags: Partial<FeatureFlags> = {},
@@ -702,6 +703,7 @@ export class TMExtension {
       video.srcObject.getTracks().forEach((track) => track.stop());
       video.srcObject = null;
     }
+    this.previewCanvas?.removeEventListener?.('resize', this.handlePosePreviewResize);
     this.previewCanvas?.parentNode?.removeChild(this.previewCanvas);
     this.poseOverlaySvg?.parentNode?.removeChild(this.poseOverlaySvg);
     this.previewCanvas = null;
@@ -1477,6 +1479,12 @@ export class TMExtension {
       if (candidate.parentElement === stage) stageCanvas = candidate;
     } catch {
       // Desktop Editor layouts can expose the wrapper directly without another discoverable canvas.
+    }
+    if (this.previewCanvas !== canvas) {
+      this.previewCanvas?.removeEventListener?.('resize', this.handlePosePreviewResize);
+      if (this.featureFlags.poseOverlay && canvas === this.webcam.webcam) {
+        canvas.addEventListener?.('resize', this.handlePosePreviewResize);
+      }
     }
     this.previewCanvas = canvas;
     this.previewStageElement = stage;

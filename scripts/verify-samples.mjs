@@ -1,6 +1,7 @@
 import {Buffer} from 'node:buffer';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {cp, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -9,6 +10,10 @@ import {test} from 'node:test';
 import {URL} from 'node:url';
 
 const root = new URL('../', import.meta.url);
+
+// Compare SB3s and bundles by digest: assert.deepEqual on buffers this size does not return
+// in any useful time once they differ, which turns a failing check into a hanging job.
+const sha256 = data => createHash('sha256').update(data).digest('hex');
 
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'turbowarp-samples-'));
@@ -31,7 +36,7 @@ test('the committed SB3s are current and builds are byte-for-byte reproducible',
   const checked = run(dir, 'build-samples', '--check');
   assert.equal(checked.status, 0, checked.stderr);
   assert.equal(run(dir, 'build-samples').status, 0);
-  assert.deepEqual(await readFile(path), before);
+  assert.equal(sha256(await readFile(path)), sha256(before), 'Rebuilding must be byte-for-byte reproducible');
 });
 
 test('stale assets fail check without overwriting the distributed sample', async t => {
@@ -43,7 +48,7 @@ test('stale assets fail check without overwriting the distributed sample', async
   const checked = run(dir, 'build-samples', '--check');
   assert.notEqual(checked.status, 0);
   assert.match(checked.stderr, /Stale sample/);
-  assert.deepEqual(await readFile(path), before);
+  assert.equal(sha256(await readFile(path)), sha256(before), 'A failed check must leave the distributed sample alone');
 });
 
 test('an extension block removed from the definitions is rejected', async t => {
@@ -83,9 +88,9 @@ test('the Pages artifact contains directly downloadable SB3 and JS files', async
   const {dir, name} = await fixture(t);
   const built = run(dir, 'prepare-pages');
   assert.equal(built.status, 0, built.stderr);
-  assert.deepEqual(await readFile(join(dir, `_site/samples/${name}.sb3`)), await readFile(join(dir, `samples/${name}.sb3`)));
+  assert.equal(sha256(await readFile(join(dir, `_site/samples/${name}.sb3`))), sha256(await readFile(join(dir, `samples/${name}.sb3`))), 'Pages must carry the committed SB3');
   const manifest = JSON.parse(await readFile(join(dir, 'samples/manifest.json'), 'utf8'));
-  assert.deepEqual(await readFile(join(dir, '_site', manifest.extension.bundle)), await readFile(join(dir, manifest.extension.bundle)));
+  assert.equal(sha256(await readFile(join(dir, '_site', manifest.extension.bundle))), sha256(await readFile(join(dir, manifest.extension.bundle))), 'Pages must carry the committed bundle');
   await assert.rejects(readFile(join(dir, `_site/samples/${name}/project.json`)), {code: 'ENOENT'});
 });
 

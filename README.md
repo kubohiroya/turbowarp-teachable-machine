@@ -707,6 +707,25 @@ Returns mirrored or unmirrored for the current preview setting.
 | Type | REPORTER |
 | Opcode | `previewMirroringReporter` |
 
+### `set recognition input to [MIRRORING]`
+
+Sets whether the camera frame given to the model is left-right mirrored (the self-view orientation the model was trained on). Leaves the preview untouched.
+
+| Property | Value |
+|---|---|
+| Type | COMMAND |
+| Opcode | `setRecognitionMirroring` |
+| `MIRRORING` | STRING, default: `mirrored`, menu: `recognitionMirroringMenu` |
+
+### `recognition input mirroring`
+
+Returns mirrored or unmirrored for the frame given to the model.
+
+| Property | Value |
+|---|---|
+| Type | REPORTER |
+| Opcode | `recognitionMirroringReporter` |
+
 ### `set pose overlay [VISIBILITY]`
 
 Shows or hides the SVG pose overlay without stopping recognition.

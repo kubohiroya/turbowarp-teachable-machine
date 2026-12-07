@@ -68,6 +68,18 @@
         }
       }
     },
+    "setRecognitionMirroring": {
+      "type": "object",
+      "properties": {
+        "MIRRORING": {
+          "type": "string",
+          "enum": [
+            "mirrored",
+            "unmirrored"
+          ]
+        }
+      }
+    },
     "setPoseOverlayVisibility": {
       "type": "object",
       "properties": {

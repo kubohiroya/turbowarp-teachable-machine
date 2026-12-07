@@ -25,7 +25,7 @@ export interface PoseCropWindow {
  * preview's own mirroring is a CSS transform over both the video and the overlay, so these
  * coordinates stay in frame space either way.
  */
-export declare function mapKeypointsToFrame(keypoints: unknown, crop: PoseCropWindow): unknown;
+export declare function mapKeypointsToFrame(keypoints: unknown, crop: PoseCropWindow, mirrored?: boolean): unknown;
 export interface TeachableMachineRuntime {
     Webcam: new (width: number, height: number, flipHorizontal: boolean) => any;
     load?(modelURL: string, metadataURL: string): Promise<any>;
@@ -106,6 +106,13 @@ export declare class TMExtension {
                 }[];
             };
             previewMirroringMenu: {
+                acceptReporters: boolean;
+                items: {
+                    text: any;
+                    value: string;
+                }[];
+            };
+            recognitionMirroringMenu: {
                 acceptReporters: boolean;
                 items: {
                     text: any;
@@ -239,6 +246,8 @@ export declare class TMExtension {
     setPreviewPosition(args: any): void;
     setPreviewMirroring(args: any): void;
     previewMirroringReporter(): "mirrored" | "unmirrored";
+    setRecognitionMirroring(args: any): void;
+    recognitionMirroringReporter(): "mirrored" | "unmirrored";
     setPoseOverlayVisibility(args: any): void;
     showPoseOverlay(): void;
     hidePoseOverlay(): void;

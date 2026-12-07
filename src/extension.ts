@@ -74,7 +74,7 @@ export interface PoseCropWindow {
  * preview's own mirroring is a CSS transform over both the video and the overlay, so these
  * coordinates stay in frame space either way.
  */
-export function mapKeypointsToFrame(keypoints: unknown, crop: PoseCropWindow) {
+export function mapKeypointsToFrame(keypoints: unknown, crop: PoseCropWindow, mirrored = true) {
   if (!Array.isArray(keypoints) || !(crop.size > 0)) return keypoints;
   return keypoints.map((keypoint) => {
     if (typeof keypoint !== 'object' || keypoint === null) return keypoint;
@@ -84,7 +84,9 @@ export function mapKeypointsToFrame(keypoints: unknown, crop: PoseCropWindow) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return keypoint;
     return {
       ...keypoint,
-      position: {...position, x: crop.left + (crop.size - x), y: crop.top + y}
+      // The overlay works in raw frame coordinates. A mirrored input reflects x once more here;
+      // an unmirrored input was never reflected, so its x maps straight across.
+      position: {...position, x: crop.left + (mirrored ? crop.size - x : x), y: crop.top + y}
     };
   });
 }
@@ -439,6 +441,7 @@ export class TMExtension {
     this.previewOpacity = 0.6;
     this.previewPosition = 'bottom-right';
     this.previewMirrored = true;
+    this.recognitionMirrored = true;
     this.previewVisible = true;
     this.previewCanvas = null;
     this.previewStageElement = null;
@@ -498,6 +501,10 @@ export class TMExtension {
           items: POSITION_ITEMS.map((item) => ({text: Scratch.translate(item.text), value: item.value}))
         },
         previewMirroringMenu: {
+          acceptReporters: true,
+          items: PREVIEW_MIRRORING_ITEMS.map((item) => ({text: Scratch.translate(item.text), value: item.value}))
+        },
+        recognitionMirroringMenu: {
           acceptReporters: true,
           items: PREVIEW_MIRRORING_ITEMS.map((item) => ({text: Scratch.translate(item.text), value: item.value}))
         },
@@ -1018,6 +1025,14 @@ export class TMExtension {
 
   previewMirroringReporter() {
     return this.previewMirrored ? 'mirrored' : 'unmirrored';
+  }
+
+  setRecognitionMirroring(args) {
+    this.recognitionMirrored = normalizePreviewMirroring(args.MIRRORING);
+  }
+
+  recognitionMirroringReporter() {
+    return this.recognitionMirrored ? 'mirrored' : 'unmirrored';
   }
 
   setPoseOverlayVisibility(args) {
@@ -1723,9 +1738,10 @@ export class TMExtension {
     try {
       const top = (frame.shape[0] - size) >> 1;
       const left = (frame.shape[1] - size) >> 1;
-      const square = tensorflow.tidy(() =>
-        tensorflow.reverse(tensorflow.slice(frame, [top, left, 0], [size, size, 3]), [1])
-      );
+      const crop = () => tensorflow.slice(frame, [top, left, 0], [size, size, 3]);
+      const square = this.recognitionMirrored
+        ? tensorflow.tidy(() => tensorflow.reverse(crop(), [1]))
+        : tensorflow.tidy(crop);
       return {tensor: square, crop: {left, top, size}};
     } finally {
       frame.dispose();
@@ -1750,7 +1766,7 @@ export class TMExtension {
         const estimate = await model.estimatePose(square.tensor);
         const prediction = await model.predict(estimate.posenetOutput);
         return {
-          keypoints: mapKeypointsToFrame(estimate.pose?.keypoints, square.crop),
+          keypoints: mapKeypointsToFrame(estimate.pose?.keypoints, square.crop, this.recognitionMirrored),
           prediction
         };
       } finally {
@@ -1767,7 +1783,7 @@ export class TMExtension {
     // flip on, so it arrives mirrored already and must not be mirrored twice.
     const video = this.webcam.webcam;
     const source = video ?? this.webcam.canvas;
-    const prediction = await model.predict(source, Boolean(video));
+    const prediction = await model.predict(source, video ? this.recognitionMirrored : false);
     return {keypoints: [], prediction};
   }
 

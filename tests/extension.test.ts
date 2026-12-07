@@ -8,6 +8,7 @@ import {
   BROWSER_RUNTIME_URL,
   DOCS_URI,
   initializeCameraReadbackContext,
+  mapKeypointsToFrame,
   TMExtension,
   VERSION
 } from '../src/extension.js';
@@ -164,7 +165,7 @@ describe('TMExtension', () => {
     expect(iconSvg).not.toContain('<rect');
     expect(new TMExtension().versionReporter()).toBe(VERSION);
     expect(VERSION).toBe(`${packageMetadata.version}-typescript`);
-    expect(info.blocks).toHaveLength(48);
+    expect(info.blocks).toHaveLength(50);
     const opcodes = info.blocks.map((block) => block.opcode);
     expect(opcodes).toEqual(expect.arrayContaining([
       'setRecognitionMode',
@@ -199,7 +200,7 @@ describe('TMExtension', () => {
     }).getInfo() as {
       blocks: Array<{opcode: string}>;
     };
-    expect(info.blocks).toHaveLength(42);
+    expect(info.blocks).toHaveLength(44);
     expect(info.blocks.map((block) => block.opcode)).toEqual(expect.arrayContaining([
       'setAccumulatedPoseParameters',
       'setAccumulatedPoseThreshold',
@@ -222,9 +223,9 @@ describe('TMExtension', () => {
       };
     };
 
-    expect(disabled.blocks).toHaveLength(42);
+    expect(disabled.blocks).toHaveLength(44);
     expect(disabled.blocks.map((block) => block.opcode)).not.toContain('setPoseJointStyle');
-    expect(enabled.blocks).toHaveLength(48);
+    expect(enabled.blocks).toHaveLength(50);
     expect(enabled.blocks.map((block) => block.opcode)).toEqual(expect.arrayContaining([
       'setPoseOverlayVisibility',
       'isPoseOverlayVisible',
@@ -1823,5 +1824,41 @@ describe('per-frame cost', () => {
     await extension.loop();
 
     expect(update).toHaveBeenCalledOnce();
+  });
+});
+
+describe('recognition input mirroring', () => {
+  const crop = {left: 10, top: 5, size: 100};
+  const keypoints = [{part: 'leftWrist', score: 1, position: {x: 20, y: 30}}];
+
+  it('reflects keypoints back into raw frame coordinates when the input was mirrored', () => {
+    const [mapped] = mapKeypointsToFrame(keypoints, crop, true) as Array<{position: {x: number; y: number}}>;
+    expect(mapped.position).toEqual({x: 10 + (100 - 20), y: 5 + 30});
+  });
+
+  it('maps keypoints straight across when the input was not mirrored', () => {
+    const [mapped] = mapKeypointsToFrame(keypoints, crop, false) as Array<{position: {x: number; y: number}}>;
+    expect(mapped.position).toEqual({x: 10 + 20, y: 5 + 30});
+  });
+
+  it('defaults to the mirrored mapping so existing callers keep their behaviour', () => {
+    expect(mapKeypointsToFrame(keypoints, crop)).toEqual(mapKeypointsToFrame(keypoints, crop, true));
+  });
+
+  it('exposes the recognition mirroring block and reporter', () => {
+    const info = new TMExtension().getInfo() as {blocks: Array<{opcode: string}>};
+    const opcodes = info.blocks.map((block) => block.opcode);
+    expect(opcodes).toContain('setRecognitionMirroring');
+    expect(opcodes).toContain('recognitionMirroringReporter');
+  });
+
+  it('defaults to mirrored and switches to unmirrored and back', () => {
+    const extension = new TMExtension();
+    expect(extension.recognitionMirroringReporter()).toBe('mirrored');
+    extension.setRecognitionMirroring({MIRRORING: 'unmirrored'});
+    expect(extension.recognitionMirroringReporter()).toBe('unmirrored');
+    expect(extension.previewMirroringReporter()).toBe('mirrored');
+    extension.setRecognitionMirroring({MIRRORING: '左右反転'});
+    expect(extension.recognitionMirroringReporter()).toBe('mirrored');
   });
 });

@@ -104,6 +104,7 @@ export interface TMComposition {
   setPreviewOpacity(opacity: number): void;
   setPreviewPosition(position: PreviewPosition): void;
   setPreviewMirroring(mode: PreviewMirroring): void;
+  setRecognitionMirroring(mode: PreviewMirroring): void;
   showPoseOverlay(): void;
   hidePoseOverlay(): void;
   isPoseOverlayVisible(): boolean;
@@ -1166,6 +1167,11 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
     setPreviewMirroring(mode) {
       ensureActive();
       extension.setPreviewMirroring({MIRRORING: validatePreviewMirroring(mode)});
+    },
+
+    setRecognitionMirroring(mode) {
+      ensureActive();
+      extension.setRecognitionMirroring({MIRRORING: validatePreviewMirroring(mode)});
     },
 
     showPoseOverlay() {

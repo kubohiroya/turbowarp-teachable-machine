@@ -9,6 +9,7 @@
 | `setPreviewOpacity` | `OPACITY` | number |
 | `setPreviewPosition` | `POSITION` | enum |
 | `setPreviewMirroring` | `MIRRORING` | enum |
+| `setRecognitionMirroring` | `MIRRORING` | enum |
 | `setPoseOverlayVisibility` | `VISIBILITY` | enum |
 | `setPoseJointStyle` | `PART` | enum |
 | `setPoseJointStyle` | `OPACITY` | number |

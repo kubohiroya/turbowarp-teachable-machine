@@ -106,6 +106,13 @@ var block_editor_fixed_inputs_schema_default = {
 				"enum": ["mirrored", "unmirrored"]
 			} }
 		},
+		"setRecognitionMirroring": {
+			"type": "object",
+			"properties": { "MIRRORING": {
+				"type": "string",
+				"enum": ["mirrored", "unmirrored"]
+			} }
+		},
 		"setPoseOverlayVisibility": {
 			"type": "object",
 			"properties": { "VISIBILITY": {
@@ -308,6 +315,14 @@ var aliases = {
 		"center": "center",
 		"full-stage": "full-stage"
 	},
+	"setRecognitionMirroring.MIRRORING": {
+		"mirrored": "mirrored",
+		"unmirrored": "unmirrored",
+		"mirror": "mirrored",
+		"normal": "unmirrored",
+		"左右反転": "mirrored",
+		"そのまま": "unmirrored"
+	},
 	"setPreviewMirroring.MIRRORING": {
 		"mirrored": "mirrored",
 		"unmirrored": "unmirrored",
@@ -474,6 +489,20 @@ var fixedInputEditors = [
 			settings: null
 		}),
 		bindings: [binding("setPreviewMirroring", "MIRRORING", ["mirrored", "unmirrored"])]
+	},
+	{
+		apiVersion: 1,
+		extensionId: "kubohiroyatm",
+		editorId: "fixed-setRecognitionMirroring",
+		opcodes: ["kubohiroyatm_setRecognitionMirroring"],
+		contractId: "turbowarp-teachable-machine/setRecognitionMirroring",
+		contractRevision: "1",
+		validationContext: () => ({
+			consumerId: "turbowarp-teachable-machine",
+			nowMs: 0,
+			settings: null
+		}),
+		bindings: [binding("setRecognitionMirroring", "MIRRORING", ["mirrored", "unmirrored"])]
 	},
 	{
 		apiVersion: 1,
@@ -850,6 +879,23 @@ var block_definitions_default = {
 			"blockType": "REPORTER",
 			"text": "camera preview mirroring",
 			"description": "Returns mirrored or unmirrored for the current preview setting."
+		},
+		{
+			"opcode": "setRecognitionMirroring",
+			"blockType": "COMMAND",
+			"text": "set recognition input to [MIRRORING]",
+			"description": "Sets whether the camera frame given to the model is left-right mirrored (the self-view orientation the model was trained on). Leaves the preview untouched.",
+			"arguments": { "MIRRORING": {
+				"type": "STRING",
+				"menu": "recognitionMirroringMenu",
+				"defaultValue": "mirrored"
+			} }
+		},
+		{
+			"opcode": "recognitionMirroringReporter",
+			"blockType": "REPORTER",
+			"text": "recognition input mirroring",
+			"description": "Returns mirrored or unmirrored for the frame given to the model."
 		},
 		{
 			"opcode": "setPoseOverlayVisibility",
@@ -1312,7 +1358,7 @@ var BLOCK_ICON_URI = extensionConfig.blockIconURI;
 * preview's own mirroring is a CSS transform over both the video and the overlay, so these
 * coordinates stay in frame space either way.
 */
-function mapKeypointsToFrame(keypoints, crop) {
+function mapKeypointsToFrame(keypoints, crop, mirrored = true) {
 	if (!Array.isArray(keypoints) || !(crop.size > 0)) return keypoints;
 	return keypoints.map((keypoint) => {
 		if (typeof keypoint !== "object" || keypoint === null) return keypoint;
@@ -1324,7 +1370,7 @@ function mapKeypointsToFrame(keypoints, crop) {
 			...keypoint,
 			position: {
 				...position,
-				x: crop.left + (crop.size - x),
+				x: crop.left + (mirrored ? crop.size - x : x),
 				y: crop.top + y
 			}
 		};
@@ -1637,6 +1683,7 @@ var TMExtension = class {
 		this.previewOpacity = .6;
 		this.previewPosition = "bottom-right";
 		this.previewMirrored = true;
+		this.recognitionMirrored = true;
 		this.previewVisible = true;
 		this.previewCanvas = null;
 		this.previewStageElement = null;
@@ -1685,6 +1732,13 @@ var TMExtension = class {
 					}))
 				},
 				previewMirroringMenu: {
+					acceptReporters: true,
+					items: PREVIEW_MIRRORING_ITEMS.map((item) => ({
+						text: Scratch.translate(item.text),
+						value: item.value
+					}))
+				},
+				recognitionMirroringMenu: {
 					acceptReporters: true,
 					items: PREVIEW_MIRRORING_ITEMS.map((item) => ({
 						text: Scratch.translate(item.text),
@@ -2131,6 +2185,12 @@ var TMExtension = class {
 	}
 	previewMirroringReporter() {
 		return this.previewMirrored ? "mirrored" : "unmirrored";
+	}
+	setRecognitionMirroring(args) {
+		this.recognitionMirrored = normalizePreviewMirroring(args.MIRRORING);
+	}
+	recognitionMirroringReporter() {
+		return this.recognitionMirrored ? "mirrored" : "unmirrored";
 	}
 	setPoseOverlayVisibility(args) {
 		this.poseOverlayVisible = normalizePoseOverlayVisibility(args.VISIBILITY);
@@ -2704,16 +2764,17 @@ var TMExtension = class {
 		try {
 			const top = frame.shape[0] - size >> 1;
 			const left = frame.shape[1] - size >> 1;
+			const crop = () => tensorflow.slice(frame, [
+				top,
+				left,
+				0
+			], [
+				size,
+				size,
+				3
+			]);
 			return {
-				tensor: tensorflow.tidy(() => tensorflow.reverse(tensorflow.slice(frame, [
-					top,
-					left,
-					0
-				], [
-					size,
-					size,
-					3
-				]), [1])),
+				tensor: this.recognitionMirrored ? tensorflow.tidy(() => tensorflow.reverse(crop(), [1])) : tensorflow.tidy(crop),
 				crop: {
 					left,
 					top,
@@ -2741,7 +2802,7 @@ var TMExtension = class {
 				const estimate = await model.estimatePose(square.tensor);
 				const prediction = await model.predict(estimate.posenetOutput);
 				return {
-					keypoints: mapKeypointsToFrame(estimate.pose?.keypoints, square.crop),
+					keypoints: mapKeypointsToFrame(estimate.pose?.keypoints, square.crop, this.recognitionMirrored),
 					prediction
 				};
 			} finally {
@@ -2752,7 +2813,7 @@ var TMExtension = class {
 		const source = video ?? this.webcam.canvas;
 		return {
 			keypoints: [],
-			prediction: await model.predict(source, Boolean(video))
+			prediction: await model.predict(source, video ? this.recognitionMirrored : false)
 		};
 	}
 	currentPoseReporter() {

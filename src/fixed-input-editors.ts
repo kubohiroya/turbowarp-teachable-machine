@@ -54,6 +54,14 @@ const aliases: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     "center": "center",
     "full-stage": "full-stage"
   },
+  "setRecognitionMirroring.MIRRORING": {
+    "mirrored": "mirrored",
+    "unmirrored": "unmirrored",
+    "mirror": "mirrored",
+    "normal": "unmirrored",
+    "左右反転": "mirrored",
+    "そのまま": "unmirrored"
+  },
   "setPreviewMirroring.MIRRORING": {
     "mirrored": "mirrored",
     "unmirrored": "unmirrored",
@@ -149,6 +157,10 @@ export const fixedInputEditors: readonly FixedInputEditorOptions[] = [
     contractId: 'turbowarp-teachable-machine/setPreviewMirroring', contractRevision: '1',
     validationContext: () => ({consumerId: 'turbowarp-teachable-machine', nowMs: 0, settings: null}),
     bindings: [binding('setPreviewMirroring', 'MIRRORING', ["mirrored", "unmirrored"])]},
+  {apiVersion: 1, extensionId: 'kubohiroyatm', editorId: 'fixed-setRecognitionMirroring', opcodes: ['kubohiroyatm_setRecognitionMirroring'],
+    contractId: 'turbowarp-teachable-machine/setRecognitionMirroring', contractRevision: '1',
+    validationContext: () => ({consumerId: 'turbowarp-teachable-machine', nowMs: 0, settings: null}),
+    bindings: [binding('setRecognitionMirroring', 'MIRRORING', ["mirrored", "unmirrored"])]},
   {apiVersion: 1, extensionId: 'kubohiroyatm', editorId: 'fixed-setPoseOverlayVisibility', opcodes: ['kubohiroyatm_setPoseOverlayVisibility'],
     contractId: 'turbowarp-teachable-machine/setPoseOverlayVisibility', contractRevision: '1',
     validationContext: () => ({consumerId: 'turbowarp-teachable-machine', nowMs: 0, settings: null}),

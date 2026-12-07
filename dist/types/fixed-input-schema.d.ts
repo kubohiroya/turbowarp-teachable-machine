@@ -47,6 +47,15 @@ export declare const fixedSchemas: {
             };
         };
     };
+    setRecognitionMirroring: {
+        type: string;
+        properties: {
+            MIRRORING: {
+                type: string;
+                enum: string[];
+            };
+        };
+    };
     setPoseOverlayVisibility: {
         type: string;
         properties: {

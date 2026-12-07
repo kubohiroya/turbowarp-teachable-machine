@@ -27,14 +27,14 @@ function change(options: FixedInputEditorOptions, argument: string, value: Liter
 function option(opcode: string) {return fixedInputEditors.find(o => o.opcodes[0]!.endsWith(`_${opcode}`))!;}
 
 describe('fixed owner contracts', () => {
-  it('covers exactly 18 writable arguments and resolves every canonical source pointer', () => {
+  it('covers exactly 19 writable arguments and resolves every canonical source pointer', () => {
     let count = 0;
     for (const definition of fixedInputEditors) for (const binding of definition.bindings) {
       let selected: unknown = canonicalSchema;
       for (const part of binding.schemaBundle.root.artifact.source.symbol!.slice(2).split('/')) selected = (selected as Record<string, unknown>)[part];
       expect(selected).toEqual(binding.schemaBundle.root.document);count++;
     }
-    expect(count).toBe(18);
+    expect(count).toBe(19);
   });
   it('saves every fixed enum choice without touching any unbound argument', () => {
     for (const definition of fixedInputEditors) for (const binding of definition.bindings) {

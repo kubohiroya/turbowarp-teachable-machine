@@ -56,6 +56,7 @@ export interface TMComposition {
     setPreviewOpacity(opacity: number): void;
     setPreviewPosition(position: PreviewPosition): void;
     setPreviewMirroring(mode: PreviewMirroring): void;
+    setRecognitionMirroring(mode: PreviewMirroring): void;
     showPoseOverlay(): void;
     hidePoseOverlay(): void;
     isPoseOverlayVisible(): boolean;

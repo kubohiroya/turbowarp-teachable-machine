@@ -1315,7 +1315,7 @@ function confidenceMultiplier(value) {
 //#region src/package-metadata.ts
 var packageMetadata = {
 	"name": "@kubohiroya/turbowarp-teachable-machine",
-	"version": "4.4.3",
+	"version": "4.5.0",
 	"devDependencies": {
 		"@tensorflow/tfjs": "4.22.0",
 		"@tensorflow/tfjs-backend-wasm": "4.22.0",

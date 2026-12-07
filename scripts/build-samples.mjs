@@ -11,6 +11,8 @@ import {crc32} from 'node:zlib';
 const root = new URL('../', import.meta.url);
 export const manifest = JSON.parse(await readFile(new URL('samples/manifest.json', root), 'utf8'));
 
+const sha256 = data => createHash('sha256').update(data).digest('hex');
+
 // ZIP STORE with fixed timestamps keeps committed SB3s reproducible without dependencies.
 function zip(entries) {
   const local = [];
@@ -67,7 +69,7 @@ export async function buildSamples({check = false} = {}) {
   for (const asset of manifest.assets ?? []) {
     assert.match(asset.path, /^samples\/assets\/[a-zA-Z0-9./_-]+$/);
     assert.ok(!asset.path.split('/').includes('..'));
-    assert.equal(createHash('sha256').update(await readFile(new URL(asset.path, root))).digest('hex'), asset.sha256, 'Sample asset checksum');
+    assert.equal(sha256(await readFile(new URL(asset.path, root))), asset.sha256, 'Sample asset checksum');
   }
   const base = new URL(baseURL);
   assert.equal(base.protocol, 'https:');
@@ -132,7 +134,7 @@ export async function buildSamples({check = false} = {}) {
       if (dep.bundle) {
         assert.match(dep.bundle, /^samples\/dependencies\/[a-zA-Z0-9-]+\.js$/);
         const source = await readFile(new URL(dep.bundle, root));
-        assert.equal(createHash('sha256').update(source).digest('hex'), dep.sha256, 'Dependency checksum');
+        assert.equal(sha256(source), dep.sha256, 'Dependency checksum');
         assert.ok(source.toString().includes(`// ID: ${dep.id}\n`), 'Dependency bundle ID');
         project.extensionURLs[dep.id] = `data:application/javascript;base64,${Buffer.from(withSecurityMetadata(source.toString(), dep)).toString('base64')}`;
       } else {
@@ -144,7 +146,10 @@ export async function buildSamples({check = false} = {}) {
     const output = new URL(`samples/${sample.name}.sb3`, root);
     const archive = zip(entries);
     if (check) {
-      assert.deepEqual(await readFile(output), archive, `Stale sample: ${sample.name}; run node scripts/build-samples.mjs`);
+      // Compare digests rather than the buffers themselves: assert.deepEqual on two ~140 kB
+      // Uint8Arrays does not return in any useful time, so a stale sample used to hang the job
+      // (no timeout, 6 h of a held pages concurrency group) instead of failing it.
+      assert.equal(sha256(await readFile(output)), sha256(archive), `Stale sample: ${sample.name}; run node scripts/build-samples.mjs`);
     } else {
       await writeFile(output, archive);
     }

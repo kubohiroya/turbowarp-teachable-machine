@@ -65938,7 +65938,7 @@ var _9 = o((() => {})), HVe = /* @__PURE__ */ s(((e) => {
 	e.drawKeypoints = r.drawKeypoints, e.drawSkeleton = r.drawSkeleton, e.drawPoint = r.drawPoint, e.drawSegment = r.drawSegment, e.version = y9().version;
 })), S9 = /* @__PURE__ */ u(UVe(), 1), C9 = /* @__PURE__ */ u(JVe(), 1), w9 = {
 	name: "@kubohiroya/turbowarp-teachable-machine",
-	version: "4.5.0",
+	version: "4.5.1",
 	devDependencies: {
 		"@tensorflow/tfjs": "4.22.0",
 		"@tensorflow/tfjs-backend-wasm": "4.22.0",

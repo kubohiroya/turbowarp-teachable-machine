@@ -262,6 +262,22 @@ await pose.startRecognition();
 
 **計算バックエンド。** `selectComputeBackend('webgpu')`は`{backend, fallback}`を返し、要求したバックエンドが使えなかった場合は`fallback`が`true`になります。ポーズモデルが登録されている間は`TM-COMPOSITION-018`で拒否されます。それらのテンソルは読み込み時のバックエンドのメモリー上にあるためで、先に解放してください。
 
+**状態と結果の読み出し。** コンポジションは、レポーターのブロックと同じ問い合わせを、そのままメソッドとして答えます。
+
+| メソッド | 対応するブロック |
+|---|---|
+| `currentPose()`、`confidence()`、`confidenceOf(name)` | `current label`、`confidence`、`confidence of [NAME]` |
+| `accumulatedPose()`、`accumulatedScore()`、`accumulatedScoreOf(name)` | `accumulated pose`、`accumulated score`、`accumulated score of [NAME]` |
+| `isCameraRunning()`、`isRecognizing()`、`isPreviewVisible()` | `camera is running?`、`recognition is running?`、`camera preview is visible?` |
+| `getActiveCamera()` | 動作中のカメラの`{deviceId, label}`。動いていなければ`null` |
+| `getCameraSelection()` | 現在の指定のコピー（`default`・`front`・`back`・`{deviceId}`のいずれか） |
+| `isPoseModelRegistered(name)`、`getActivePoseModelName()` | その名前でモデルが登録済みか、有効なモデルの名前（なければ`null`） |
+| `getComputeBackend()` | 直近の`selectComputeBackend()`の結果。選択前は`null` |
+
+`setRecognitionMirroring('mirrored' | 'unmirrored')`は、モデルに渡すフレームの左右反転を切り替えます。プレビューだけを変える`setPreviewMirroring()`とは別で、どちらも既定は`mirrored`です。
+
+**オプション。** `createTMComposition()`は、Teachable Machine実行環境に渡す`File`を作る`createFile(bytes, name, mimeType)`（既定は`new File([bytes], name, {type})`。`File`APIのないホストは自前で渡す）と、`selectComputeBackend()`を呼ぶ前に要求するバックエンド`computeMode`（`auto`（既定）・`webgpu`・`webgl`・`wasm`・`cpu`）も受け取ります。引数なしの`selectComputeBackend()`は`auto`を意味します。
+
 **破棄の形。** Teachable Machine Pose 0.8.6は、分類器を`CustomPoseNet.model`、PoseNetを`CustomPoseNet.posenetModel`として公開しますが、最上位の`dispose()`はPoseNetしか解放しません。そのためコンポジションは、有効なモデルをまず認識から切り離したうえで、この2つの公開資源をそれぞれちょうど一度ずつ破棄し、不完全な最上位の破棄関数は呼びません。これらのフィールドを持たない独自ランタイムは、従来どおり最上位の`dispose()`だけという契約を保てます。公式の形の一部しか備えないランタイムは、安全に特定できる資源をすべて試みたうえで`TM-COMPOSITION-009`として拒否されます。
 
 **Canvasについて。** この機能拡張は、Teachable MachineとTensorFlow.jsが使うカメラ用canvasを所有し、通常のCanvas2Dコンテキストを要求します。実機カメラでの計測では、320×240で「1回描いて1回読む」この経路に`willReadFrequently`の効果は再現しませんでした。このヒントは映像の描画自体を重くしうるため採用していません。その結果、CPU推論中にChromeがCanvas2Dの読み戻し警告を出すことがあります。採用を再検討するのは、まさにこの経路で再現可能なベンチマークが得られた場合だけにしてください。

@@ -385,6 +385,22 @@ is `true` when the requested backend was unusable. It is rejected with `TM-COMPO
 pose models are registered, because their tensors live in the memory of the backend that loaded
 them — release them first.
 
+**Reading state and results.** The composition answers the same questions as the reporter blocks, as plain methods.
+
+| Method | Same as |
+|---|---|
+| `currentPose()`, `confidence()`, `confidenceOf(name)` | `current label`, `confidence`, `confidence of [NAME]` |
+| `accumulatedPose()`, `accumulatedScore()`, `accumulatedScoreOf(name)` | `accumulated pose`, `accumulated score`, `accumulated score of [NAME]` |
+| `isCameraRunning()`, `isRecognizing()`, `isPreviewVisible()` | `camera is running?`, `recognition is running?`, `camera preview is visible?` |
+| `getActiveCamera()` | `{deviceId, label}` of the running camera, or `null` when none runs |
+| `getCameraSelection()` | A copy of the current selection: `default`, `front`, `back` or `{deviceId}` |
+| `isPoseModelRegistered(name)`, `getActivePoseModelName()` | Whether a model is registered under that name, and the active model's name or `null` |
+| `getComputeBackend()` | The last `selectComputeBackend()` result, or `null` before any selection |
+
+`setRecognitionMirroring('mirrored' | 'unmirrored')` mirrors the frame given to the model, separately from `setPreviewMirroring()`, which changes only the preview. Both default to `mirrored`.
+
+**Options.** `createTMComposition()` also takes `createFile(bytes, name, mimeType)`, which builds the `File` handed to the Teachable Machine runtime (the default is `new File([bytes], name, {type})`, so a host without the `File` API supplies its own), and `computeMode`, one of `auto` (the default), `webgpu`, `webgl`, `wasm` or `cpu`, which is the backend requested before any `selectComputeBackend()` call. `selectComputeBackend()` without an argument means `auto`.
+
 **Disposal shape.** Teachable Machine Pose 0.8.6 exposes the classifier as `CustomPoseNet.model`
 and PoseNet as `CustomPoseNet.posenetModel`, while its top-level `dispose()` releases PoseNet only.
 The composition therefore disconnects an active model from recognition first and disposes those two

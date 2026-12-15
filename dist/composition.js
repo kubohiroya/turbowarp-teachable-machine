@@ -1,3 +1,65 @@
+//#region src/class-aliases.ts
+function requireLabel(value) {
+	if (typeof value !== "string" || !value.trim()) throw new Error("TM: Class names and aliases must be non-empty strings.");
+	return value;
+}
+var ClassAliasMap = class ClassAliasMap {
+	aliases = /* @__PURE__ */ new Map();
+	constructor(input = {}) {
+		if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("TM: Class aliases must be an object.");
+		const names = new Set(Object.keys(input).map(requireLabel));
+		for (const [canonical, aliases] of Object.entries(input)) {
+			if (!Array.isArray(aliases)) throw new Error("TM: Class aliases must be arrays.");
+			for (const candidate of aliases) {
+				const alias = requireLabel(candidate);
+				if (alias === canonical) continue;
+				if (names.has(alias) || this.aliases.has(alias) && this.aliases.get(alias) !== canonical) throw new Error("TM: Conflicting class alias: " + alias);
+				this.aliases.set(alias, canonical);
+			}
+		}
+	}
+	resolve(name) {
+		return this.aliases.get(name) ?? name;
+	}
+	get empty() {
+		return this.aliases.size === 0;
+	}
+	toConfig() {
+		const groups = /* @__PURE__ */ new Map();
+		for (const [alias, canonical] of this.aliases) {
+			if (!groups.has(canonical)) groups.set(canonical, []);
+			groups.get(canonical).push(alias);
+		}
+		return Object.fromEntries([...groups].map(([canonical, aliases]) => [canonical, [...aliases]]));
+	}
+	add(canonical, alias) {
+		requireLabel(canonical);
+		requireLabel(alias);
+		const config = this.toConfig();
+		return new ClassAliasMap({
+			...config,
+			[canonical]: [...Object.hasOwn(config, canonical) ? config[canonical] : [], alias]
+		});
+	}
+	remove(canonical, alias) {
+		requireLabel(canonical);
+		requireLabel(alias);
+		return new ClassAliasMap(Object.fromEntries(Object.entries(this.toConfig()).map(([name, aliases]) => [name, name === canonical ? aliases.filter((value) => value !== alias) : aliases])));
+	}
+	equals(other) {
+		return this.aliases.size === other.aliases.size && [...this.aliases].every(([alias, canonical]) => other.aliases.get(alias) === canonical);
+	}
+	validateLabels(labels) {
+		if (this.empty) return;
+		const seen = /* @__PURE__ */ new Map();
+		for (const raw of labels) {
+			const canonical = this.resolve(raw);
+			if (seen.has(canonical) && seen.get(canonical) !== raw) throw new Error("TM: Multiple model classes resolve to the same class: " + canonical);
+			seen.set(canonical, raw);
+		}
+	}
+};
+//#endregion
 //#region src/compute-backend.ts
 /**
 * Compute backend negotiation for the reviewed TensorFlow.js runtime.
@@ -813,6 +875,44 @@ var block_definitions_default = {
 			} }
 		},
 		{
+			"opcode": "addClassAlias",
+			"blockType": "COMMAND",
+			"text": "add alias [ALIAS] to class [NAME]",
+			"description": "Adds an alternative model label to a canonical class name. Stop recognition before changing aliases.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "stand"
+				},
+				"ALIAS": {
+					"type": "STRING",
+					"defaultValue": "Class 1"
+				}
+			}
+		},
+		{
+			"opcode": "removeClassAlias",
+			"blockType": "COMMAND",
+			"text": "remove alias [ALIAS] from class [NAME]",
+			"description": "Removes one alias from a canonical class name. Stop recognition before changing aliases.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "stand"
+				},
+				"ALIAS": {
+					"type": "STRING",
+					"defaultValue": "Class 1"
+				}
+			}
+		},
+		{
+			"opcode": "clearClassAliases",
+			"blockType": "COMMAND",
+			"text": "clear all class aliases",
+			"description": "Removes all alternative labels. Stop recognition before changing aliases."
+		},
+		{
 			"opcode": "startCamera",
 			"blockType": "COMMAND",
 			"text": "start camera",
@@ -1594,6 +1694,8 @@ function initializeCameraReadbackContext(canvas, _tensorflowBackend) {
 	return context;
 }
 var TMExtension = class {
+	classAliases = new ClassAliasMap();
+	classAliasRevision = 0;
 	poseOverlayViewportRevision = 0;
 	handlePosePreviewResize = () => this.updatePoseOverlayViewBox();
 	constructor(featureFlags = {}, dependencies = {}) {
@@ -1629,14 +1731,14 @@ var TMExtension = class {
 		this.activeModelOperations = /* @__PURE__ */ new Map();
 		this.currentPoseName = "";
 		this.score = 0;
-		this.predictions = {};
+		this.predictions = Object.create(null);
 		this.accumulationCoefficient = 1;
 		this.decayCoefficient = .9;
 		this.activeDecayCoefficient = .9;
 		this.accumulatedPoseThreshold = 0;
 		this.accumulatedPoseName = "";
 		this.accumulatedScore = 0;
-		this.accumulatedPredictions = {};
+		this.accumulatedPredictions = Object.create(null);
 		this.lastAccumulationTime = null;
 		this.previewOpacity = .6;
 		this.previewPosition = "bottom-right";
@@ -1765,7 +1867,7 @@ var TMExtension = class {
 		this.firstRecognitionMs = 0;
 		this.currentPoseName = "";
 		this.score = 0;
-		this.predictions = {};
+		this.predictions = Object.create(null);
 		this.clearPoseOverlay();
 		this.resetAccumulatedPose();
 	}
@@ -1991,7 +2093,7 @@ var TMExtension = class {
 			this.cleanupCameraResources();
 			this.currentPoseName = "";
 			this.score = 0;
-			this.predictions = {};
+			this.predictions = Object.create(null);
 		} catch (error) {
 			this.setLastError(error);
 			throw error;
@@ -2210,7 +2312,14 @@ var TMExtension = class {
 			await this.ensureLibrariesLoaded();
 			const runtime = this.activeRuntime();
 			if (!runtime || typeof runtime.load !== "function") throw new Error("Teachable Machine: The URL loader is not available.");
-			this.model = await runtime.load(this.modelURL + "model.json", this.modelURL + "metadata.json");
+			const loadedModel = await runtime.load(this.modelURL + "model.json", this.modelURL + "metadata.json");
+			try {
+				this.validateClassAliases(this.classAliases, loadedModel);
+			} catch (error) {
+				await this.releaseOwnedModel(loadedModel);
+				throw error;
+			}
+			this.model = loadedModel;
 			this.modelOwnedByExtension = true;
 			this.modelLoadMs = Math.round(performance.now() - startedAt);
 		} catch (error) {
@@ -2221,10 +2330,15 @@ var TMExtension = class {
 	isModelLoaded() {
 		return Boolean(this.model);
 	}
-	usePreparedModel(model) {
+	usePreparedModel(model, classAliases) {
 		if (!model || typeof model !== "object") throw new TypeError("TM: Prepared model must be an object.");
 		if (this.recognizing && this.model !== model) throw new Error("TM: Stop recognition before changing the active model.");
+		const aliases = classAliases === void 0 ? this.classAliases : new ClassAliasMap(classAliases);
+		if (this.recognizing && !this.classAliases.equals(aliases)) throw new Error("TM: Stop recognition before changing class aliases.");
+		this.validateClassAliases(aliases, model);
+		const changed = !this.classAliases.equals(aliases);
 		this.model = model;
+		if (changed) this.replaceClassAliases(aliases);
 		this.modelOwnedByExtension = false;
 		this.modelURL = "";
 		this.modelLoadMs = 0;
@@ -2245,6 +2359,7 @@ var TMExtension = class {
 			const startingNewSession = !this.recognizing;
 			if (this.recognitionMode !== "audio" && !this.cameraRunning) await this.startCamera();
 			await this.loadModel();
+			this.validateClassAliases(this.classAliases);
 			if (startingNewSession && this.featureFlags.temporalPoseScoring) this.startAccumulatedPoseSession();
 			this.recognizing = true;
 			if (this.recognitionMode === "audio") await this.startAudioRecognition();
@@ -2259,7 +2374,7 @@ var TMExtension = class {
 		this.stopAudioRecognition();
 		this.currentPoseName = "";
 		this.score = 0;
-		this.predictions = {};
+		this.predictions = Object.create(null);
 		this.clearPoseOverlay();
 		this.resetAccumulatedPose("stop");
 	}
@@ -2302,12 +2417,51 @@ var TMExtension = class {
 			probability: Number(scores[index] ?? 0)
 		}));
 	}
+	validateClassAliases(aliases, model = this.model) {
+		if (aliases.empty || !model) return;
+		const labels = this.recognitionMode === "audio" ? model.wordLabels?.() : model.getClassLabels?.();
+		if (Array.isArray(labels)) aliases.validateLabels(labels);
+	}
+	getClassAliases() {
+		return this.classAliases.toConfig();
+	}
+	replaceClassAliases(aliases) {
+		if (this.classAliases.equals(aliases)) return;
+		if (this.recognizing) throw new Error("TM: Stop recognition before changing class aliases.");
+		this.validateClassAliases(aliases);
+		this.classAliases = aliases;
+		this.classAliasRevision++;
+		this.currentPoseName = "";
+		this.score = 0;
+		this.predictions = Object.create(null);
+		this.resetAccumulatedPose();
+	}
+	setClassAliases(aliases) {
+		this.replaceClassAliases(new ClassAliasMap(aliases));
+	}
+	addClassAlias(args) {
+		this.replaceClassAliases(this.classAliases.add(String(args.NAME ?? ""), String(args.ALIAS ?? "")));
+	}
+	removeClassAlias(args) {
+		this.replaceClassAliases(this.classAliases.remove(String(args.NAME ?? ""), String(args.ALIAS ?? "")));
+	}
+	clearClassAliases() {
+		this.setClassAliases({});
+	}
+	resolveClassName(value) {
+		return this.classAliases.resolve(String(value || ""));
+	}
 	applyPredictions(prediction) {
+		this.classAliases.validateLabels(prediction.map((result) => result.className));
+		if (!this.classAliases.empty) prediction = prediction.map((result) => ({
+			...result,
+			className: this.classAliases.resolve(result.className)
+		}));
 		let best = {
 			className: "",
 			probability: 0
 		};
-		this.predictions = {};
+		this.predictions = Object.create(null);
 		for (const result of prediction) {
 			this.predictions[result.className] = result.probability;
 			if (result.probability > best.probability) best = result;
@@ -2677,10 +2831,11 @@ var TMExtension = class {
 				const model = this.model;
 				const recognitionMode = this.recognitionMode;
 				const viewportRevision = this.poseOverlayViewportRevision;
+				const aliasRevision = this.classAliasRevision;
 				const first = this.firstRecognitionMs === 0;
 				const startedAt = first ? performance.now() : 0;
 				const recognition = await this.trackPreparedModelOperation(model, this.recognizeFrame(model, recognitionMode));
-				if (generation !== this.loopGeneration || !this.cameraRunning || !this.recognizing || this.model !== model || this.recognitionMode !== recognitionMode) {} else {
+				if (generation !== this.loopGeneration || !this.cameraRunning || !this.recognizing || this.model !== model || aliasRevision !== this.classAliasRevision || this.recognitionMode !== recognitionMode) {} else {
 					if (first) this.firstRecognitionMs = Math.round(performance.now() - startedAt);
 					this.refreshPreviewSource();
 					if (this.poseOverlayViewportRevision === viewportRevision) this.renderPoseOverlay(recognition.keypoints);
@@ -2782,7 +2937,7 @@ var TMExtension = class {
 		return Math.round(this.score * 100) / 100;
 	}
 	poseScoreReporter(args) {
-		const value = this.predictions[String(args.NAME || "")] || 0;
+		const value = this.predictions[this.resolveClassName(args.NAME)] || 0;
 		return Math.round(value * 100) / 100;
 	}
 	setAccumulatedPoseParameters(args) {
@@ -2828,7 +2983,7 @@ var TMExtension = class {
 		const previousPoseName = this.accumulatedPoseName;
 		this.accumulatedPoseName = "";
 		this.accumulatedScore = 0;
-		this.accumulatedPredictions = {};
+		this.accumulatedPredictions = Object.create(null);
 		this.lastAccumulationTime = this.recognizing ? performance.now() : null;
 		this.emitAccumulatedPoseChanged(previousPoseName, reason);
 	}
@@ -2881,13 +3036,13 @@ var TMExtension = class {
 		return this.accumulatedScore;
 	}
 	accumulatedPoseScoreReporter(args) {
-		return this.accumulatedPredictions[String(args.NAME || "")] || 0;
+		return this.accumulatedPredictions[this.resolveClassName(args.NAME)] || 0;
 	}
 	isPose(args) {
-		return (this.predictions[String(args.NAME || "")] || 0) >= .75;
+		return (this.predictions[this.resolveClassName(args.NAME)] || 0) >= .75;
 	}
 	isPoseWithThreshold(args) {
-		const name = String(args.NAME || "");
+		const name = this.resolveClassName(args.NAME);
 		let threshold = args.THRESHOLD === "" ? .75 : Number(args.THRESHOLD);
 		if (Number.isNaN(threshold)) threshold = .75;
 		threshold = Math.max(0, Math.min(1, threshold));
@@ -3236,6 +3391,7 @@ function createTMComposition(options) {
 		const errors = [];
 		try {
 			extension.clearPreparedModel(model);
+			extension.clearClassAliases();
 		} catch (error) {
 			errors.push(error);
 		}
@@ -3294,7 +3450,8 @@ function createTMComposition(options) {
 				name: request.name,
 				labels: labelsFor(model)
 			});
-			if (activeName === request.name) extension.usePreparedModel(model);
+			request.classAliases.validateLabels(registration.labels);
+			if (activeName === request.name) extension.usePreparedModel(model, request.classAliases.toConfig());
 		} catch (error) {
 			await disposeModel(model);
 			throw error;
@@ -3302,7 +3459,8 @@ function createTMComposition(options) {
 		const previous = models.get(request.name);
 		models.set(request.name, {
 			model,
-			registration
+			registration,
+			classAliases: request.classAliases
 		});
 		if (previous) await disposeModel(previous.model);
 		if (requestWasCancelled(request)) {
@@ -3343,7 +3501,7 @@ function createTMComposition(options) {
 		if (latestPendingRequest) cancelRegistrationRequest(latestPendingRequest, "superseded");
 		latestPendingRequest = request;
 	}
-	function createRegistrationRequest(name, files, version, externalSignal) {
+	function createRegistrationRequest(name, files, classAliases, version, externalSignal) {
 		let resolve;
 		let reject;
 		const promise = new Promise((resolvePromise, rejectPromise) => {
@@ -3353,6 +3511,7 @@ function createTMComposition(options) {
 		const request = {
 			name,
 			files,
+			classAliases,
 			version,
 			controller: new AbortController(),
 			externalSignal,
@@ -3370,15 +3529,28 @@ function createTMComposition(options) {
 		}
 		return request;
 	}
-	function equivalentRegistrationRequest(name, files, externalSignal) {
+	function equivalentRegistrationRequest(name, files, classAliases, externalSignal) {
 		if (modelInitializationPolicy !== "latest-needed") return void 0;
-		for (const request of registrationRequests) if (!request.settled && request.name === name && request.externalSignal === externalSignal && sameValidatedFiles(request.files, files)) return request;
+		for (const request of registrationRequests) if (!request.settled && request.name === name && request.externalSignal === externalSignal && request.classAliases.equals(classAliases) && sameValidatedFiles(request.files, files)) return request;
+	}
+	function activeAliasEntry() {
+		ensureActive();
+		const entry = activeName === null ? void 0 : models.get(activeName);
+		if (!entry) throw compositionError("TM-COMPOSITION-006", "Activate a pose model before configuring aliases.");
+		return entry;
+	}
+	function setActiveClassAliases(aliases) {
+		const entry = activeAliasEntry();
+		aliases.validateLabels(entry.registration.labels);
+		extension.setClassAliases(aliases.toConfig());
+		entry.classAliases = aliases;
 	}
 	return Object.freeze({
 		registerPoseModel(input, registrationOptions) {
 			let name;
 			let files;
 			let version;
+			let classAliases;
 			let signal;
 			try {
 				ensureActive();
@@ -3387,14 +3559,15 @@ function createTMComposition(options) {
 				({signal} = validateRegistrationOptions(registrationOptions));
 				if (signal?.aborted) throw abortError(name);
 				files = validateFiles(input, createFile);
+				classAliases = new ClassAliasMap(input.classAliases);
 				if (activeName === name && extension.isRecognizing()) throw compositionError("TM-COMPOSITION-005", `Stop recognition before replacing active pose model ${name}.`);
-				const equivalent = equivalentRegistrationRequest(name, files, signal);
+				const equivalent = equivalentRegistrationRequest(name, files, classAliases, signal);
 				if (equivalent) return equivalent.promise;
 				version = nextVersion(name);
 			} catch (error) {
 				return Promise.reject(error);
 			}
-			const request = createRegistrationRequest(name, files, version, signal);
+			const request = createRegistrationRequest(name, files, classAliases, version, signal);
 			const operation = trackRegistration(name, request.promise);
 			if (!request.settled) scheduleRegistrationRequest(request);
 			return operation;
@@ -3405,7 +3578,7 @@ function createTMComposition(options) {
 			const entry = models.get(normalizedName);
 			if (!entry) throw compositionError("TM-COMPOSITION-006", `Pose model is not registered: ${normalizedName}`);
 			if (extension.isRecognizing() && activeName !== normalizedName) throw compositionError("TM-COMPOSITION-005", "Stop recognition before changing the active pose model.");
-			extension.usePreparedModel(entry.model);
+			extension.usePreparedModel(entry.model, entry.classAliases.toConfig());
 			activeName = normalizedName;
 		},
 		async releasePoseModel(name) {
@@ -3624,6 +3797,18 @@ function createTMComposition(options) {
 		},
 		confidenceOf(name) {
 			return Number(extension.poseScoreReporter({ NAME: requireName(name) }));
+		},
+		setClassAliases(aliases) {
+			setActiveClassAliases(new ClassAliasMap(aliases));
+		},
+		addClassAlias(name, alias) {
+			setActiveClassAliases(activeAliasEntry().classAliases.add(name, alias));
+		},
+		removeClassAlias(name, alias) {
+			setActiveClassAliases(activeAliasEntry().classAliases.remove(name, alias));
+		},
+		clearClassAliases() {
+			setActiveClassAliases(new ClassAliasMap());
 		},
 		configureAccumulatedPose(input) {
 			ensureActive();

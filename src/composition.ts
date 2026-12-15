@@ -1,3 +1,5 @@
+import {ClassAliasMap, type ClassAliases} from './class-aliases.js';
+export type {ClassAliases} from './class-aliases.js';
 import {
   requireComputeMode,
   type ComputeBackendSelection,
@@ -48,6 +50,7 @@ export interface PoseModelFileInput {
 export interface PoseModelRegistrationInput {
   name: unknown;
   files: ReadonlyArray<PoseModelFileInput>;
+  classAliases?: ClassAliases;
 }
 
 export interface PoseModelRegistration {
@@ -125,6 +128,10 @@ export interface TMComposition {
   currentPose(): string;
   confidence(): number;
   confidenceOf(name: unknown): number;
+  setClassAliases(aliases: ClassAliases): void;
+  addClassAlias(name: string, alias: string): void;
+  removeClassAlias(name: string, alias: string): void;
+  clearClassAliases(): void;
   configureAccumulatedPose(input: AccumulatedPoseConfiguration): void;
   resetAccumulatedPose(): void;
   accumulatedPose(): string;
@@ -163,11 +170,13 @@ type DisposableResource = {
 type ModelEntry = {
   model: LoadedPoseModel;
   registration: PoseModelRegistration;
+  classAliases: ClassAliasMap;
 };
 
 type RegistrationRequest = {
   name: string;
   files: ReturnType<typeof validateFiles>;
+  classAliases: ClassAliasMap;
   version: number;
   controller: AbortController;
   externalSignal?: AbortSignal;
@@ -801,6 +810,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
     const errors: unknown[] = [];
     try {
       extension.clearPreparedModel(model);
+      extension.clearClassAliases();
     } catch (error) {
       errors.push(error);
     }
@@ -891,13 +901,14 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
     let registration: PoseModelRegistration;
     try {
       registration = Object.freeze({name: request.name, labels: labelsFor(model)});
-      if (activeName === request.name) extension.usePreparedModel(model);
+      request.classAliases.validateLabels(registration.labels);
+      if (activeName === request.name) extension.usePreparedModel(model, request.classAliases.toConfig());
     } catch (error) {
       await disposeModel(model);
       throw error;
     }
     const previous = models.get(request.name);
-    models.set(request.name, {model, registration});
+    models.set(request.name, {model, registration, classAliases: request.classAliases});
     if (previous) await disposeModel(previous.model);
     if (requestWasCancelled(request)) {
       if (models.get(request.name)?.model === model) models.delete(request.name);
@@ -953,6 +964,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
   function createRegistrationRequest(
     name: string,
     files: ReturnType<typeof validateFiles>,
+    classAliases: ClassAliasMap,
     version: number,
     externalSignal?: AbortSignal
   ): RegistrationRequest {
@@ -965,6 +977,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
     const request: RegistrationRequest = {
       name,
       files,
+      classAliases,
       version,
       controller: new AbortController(),
       externalSignal,
@@ -986,6 +999,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
   function equivalentRegistrationRequest(
     name: string,
     files: ReturnType<typeof validateFiles>,
+    classAliases: ClassAliasMap,
     externalSignal?: AbortSignal
   ): RegistrationRequest | undefined {
     if (modelInitializationPolicy !== 'latest-needed') return undefined;
@@ -994,6 +1008,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
         !request.settled &&
         request.name === name &&
         request.externalSignal === externalSignal &&
+        request.classAliases.equals(classAliases) &&
         sameValidatedFiles(request.files, files)
       ) {
         return request;
@@ -1002,11 +1017,26 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
     return undefined;
   }
 
+  function activeAliasEntry(): ModelEntry {
+    ensureActive();
+    const entry = activeName === null ? undefined : models.get(activeName);
+    if (!entry) throw compositionError('TM-COMPOSITION-006', 'Activate a pose model before configuring aliases.');
+    return entry;
+  }
+
+  function setActiveClassAliases(aliases: ClassAliasMap): void {
+    const entry = activeAliasEntry();
+    aliases.validateLabels(entry.registration.labels);
+    extension.setClassAliases(aliases.toConfig());
+    entry.classAliases = aliases;
+  }
+
   const composition: TMComposition = {
     registerPoseModel(input, registrationOptions) {
       let name: string;
       let files: ReturnType<typeof validateFiles>;
       let version: number;
+      let classAliases: ClassAliasMap;
       let signal: AbortSignal | undefined;
       try {
         ensureActive();
@@ -1017,19 +1047,20 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
         ({signal} = validateRegistrationOptions(registrationOptions));
         if (signal?.aborted) throw abortError(name);
         files = validateFiles(input, createFile);
+        classAliases = new ClassAliasMap(input.classAliases);
         if (activeName === name && extension.isRecognizing()) {
           throw compositionError(
             'TM-COMPOSITION-005',
             `Stop recognition before replacing active pose model ${name}.`
           );
         }
-        const equivalent = equivalentRegistrationRequest(name, files, signal);
+        const equivalent = equivalentRegistrationRequest(name, files, classAliases, signal);
         if (equivalent) return equivalent.promise;
         version = nextVersion(name);
       } catch (error) {
         return Promise.reject(error);
       }
-      const request = createRegistrationRequest(name, files, version, signal);
+      const request = createRegistrationRequest(name, files, classAliases, version, signal);
       const operation = trackRegistration(name, request.promise);
       if (!request.settled) scheduleRegistrationRequest(request);
       return operation;
@@ -1051,7 +1082,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
           'Stop recognition before changing the active pose model.'
         );
       }
-      extension.usePreparedModel(entry.model);
+      extension.usePreparedModel(entry.model, entry.classAliases.toConfig());
       activeName = normalizedName;
     },
 
@@ -1326,6 +1357,22 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
 
     confidenceOf(name) {
       return Number(extension.poseScoreReporter({NAME: requireName(name)}));
+    },
+
+    setClassAliases(aliases) {
+      setActiveClassAliases(new ClassAliasMap(aliases));
+    },
+
+    addClassAlias(name, alias) {
+      setActiveClassAliases(activeAliasEntry().classAliases.add(name, alias));
+    },
+
+    removeClassAlias(name, alias) {
+      setActiveClassAliases(activeAliasEntry().classAliases.remove(name, alias));
+    },
+
+    clearClassAliases() {
+      setActiveClassAliases(new ClassAliasMap());
     },
 
     configureAccumulatedPose(input) {

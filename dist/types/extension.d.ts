@@ -1,3 +1,4 @@
+import { type ClassAliases } from './class-aliases.js';
 import { type ComputeBackendSelection, type ComputeMode } from './compute-backend.js';
 import { type FeatureFlags } from './config/feature-flags.js';
 import { type PoseOverlayConfidenceProperty } from './pose-overlay.js';
@@ -75,6 +76,8 @@ export declare function loadScript(src: string): Promise<void>;
 export declare function initializeCameraReadbackContext(canvas: unknown, _tensorflowBackend?: string | null): CanvasRenderingContext2D;
 export declare class TMExtension {
     [key: string]: any;
+    private classAliases;
+    private classAliasRevision;
     private poseOverlayViewportRevision;
     private readonly handlePosePreviewResize;
     constructor(featureFlags?: Partial<FeatureFlags>, dependencies?: TMExtensionDependencies);
@@ -258,7 +261,7 @@ export declare class TMExtension {
     setPoseConfidenceScaling(args: any): void;
     loadModel(): Promise<void>;
     isModelLoaded(): boolean;
-    usePreparedModel(model: any): void;
+    usePreparedModel(model: any, classAliases?: ClassAliases): void;
     clearPreparedModel(model: any): void;
     startRecognition(): Promise<void>;
     stopRecognition(): void;
@@ -266,6 +269,14 @@ export declare class TMExtension {
     startAudioRecognition(): Promise<void>;
     stopAudioRecognition(): void;
     audioPredictionFromResult(model: any, result: any): any;
+    private validateClassAliases;
+    getClassAliases(): ClassAliases;
+    private replaceClassAliases;
+    setClassAliases(aliases: ClassAliases): void;
+    addClassAlias(args: any): void;
+    removeClassAlias(args: any): void;
+    clearClassAliases(): void;
+    private resolveClassName;
     applyPredictions(prediction: any): void;
     findStageElement(): Element;
     findLikelyStageCanvas(): HTMLCanvasElement;

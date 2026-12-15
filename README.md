@@ -193,6 +193,33 @@ lighting or audio quality, framing, and a threshold chosen for the project usual
 anything this extension can do for you. When a decision should survive a single bad frame, use
 [accumulated pose scoring](#accumulated-pose-scoring) instead of raising the threshold.
 
+## Class aliases
+
+Keep the default Teachable Machine labels and give them stable names in the project:
+
+```text
+clear all class aliases
+add alias [Class 1] to class [stand]
+add alias [Class 2] to class [kime]
+start recognition
+```
+
+A model with `Class 1` and `Class 2`, or one with `stand` and `kime`, now returns
+the canonical labels `stand` and `kime`. Confidence and accumulated score lookups
+accept either name, and accumulated-pose events report the canonical name.
+Aliases are exact, case-sensitive, and may be configured before loading; stop recognition
+before changing them. Unknown labels retain their original names. Multiple aliases can
+name one logical class, but two different classes in the same model cannot resolve to
+one canonical name: conflicting mappings are rejected. No model files are modified.
+The standalone configuration is retained when setting another model URL; explicitly clear
+it if a different model needs different aliases.
+
+Composition consumers can supply `classAliases: {stand: ['Class 1'], kime: ['Class 2']}`
+when calling `registerPoseModel`. Each registered model retains its own alias mapping.
+After activation, `setClassAliases(mapping)`, `addClassAlias(name, alias)`,
+`removeClassAlias(name, alias)`, and `clearClassAliases()` update that model's
+mapping. The registration's labels remain the actual model labels.
+
 ## Camera, preview, and what the model sees
 
 ### Choosing a camera
@@ -587,6 +614,37 @@ Sets the Teachable Machine model URL.
 | Type | COMMAND |
 | Opcode | `setModelURL` |
 | `URL` | STRING, default: `https://teachablemachine.withgoogle.com/models/XXXX/` |
+
+### `add alias [ALIAS] to class [NAME]`
+
+Adds an alternative model label to a canonical class name. Stop recognition before changing aliases.
+
+| Property | Value |
+|---|---|
+| Type | COMMAND |
+| Opcode | `addClassAlias` |
+| `NAME` | STRING, default: `stand` |
+| `ALIAS` | STRING, default: `Class 1` |
+
+### `remove alias [ALIAS] from class [NAME]`
+
+Removes one alias from a canonical class name. Stop recognition before changing aliases.
+
+| Property | Value |
+|---|---|
+| Type | COMMAND |
+| Opcode | `removeClassAlias` |
+| `NAME` | STRING, default: `stand` |
+| `ALIAS` | STRING, default: `Class 1` |
+
+### `clear all class aliases`
+
+Removes all alternative labels. Stop recognition before changing aliases.
+
+| Property | Value |
+|---|---|
+| Type | COMMAND |
+| Opcode | `clearClassAliases` |
 
 ### `start camera`
 

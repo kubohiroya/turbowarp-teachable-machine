@@ -1,3 +1,4 @@
+import {ClassAliasMap, type ClassAliases} from './class-aliases.js';
 import {extensionConfig} from './config.js';
 import {fixedInputRegistration} from './fixed-input-editors.js';
 import definitions from './block-definitions.json' with {type: 'json'};
@@ -393,6 +394,8 @@ export function initializeCameraReadbackContext(
 
 export class TMExtension {
   [key: string]: any;
+  private classAliases = new ClassAliasMap();
+  private classAliasRevision = 0;
   private poseOverlayViewportRevision = 0;
   private readonly handlePosePreviewResize = () => this.updatePoseOverlayViewBox();
 
@@ -429,14 +432,14 @@ export class TMExtension {
     this.activeModelOperations = new Map();
     this.currentPoseName = '';
     this.score = 0;
-    this.predictions = {};
+    this.predictions = Object.create(null);
     this.accumulationCoefficient = 1;
     this.decayCoefficient = 0.9;
     this.activeDecayCoefficient = 0.9;
     this.accumulatedPoseThreshold = 0;
     this.accumulatedPoseName = '';
     this.accumulatedScore = 0;
-    this.accumulatedPredictions = {};
+    this.accumulatedPredictions = Object.create(null);
     this.lastAccumulationTime = null;
     this.previewOpacity = 0.6;
     this.previewPosition = 'bottom-right';
@@ -568,7 +571,7 @@ export class TMExtension {
     this.firstRecognitionMs = 0;
     this.currentPoseName = '';
     this.score = 0;
-    this.predictions = {};
+    this.predictions = Object.create(null);
     this.clearPoseOverlay();
     this.resetAccumulatedPose();
   }
@@ -863,7 +866,7 @@ export class TMExtension {
       this.cleanupCameraResources();
       this.currentPoseName = '';
       this.score = 0;
-      this.predictions = {};
+      this.predictions = Object.create(null);
     } catch (error) {
       this.setLastError(error);
       throw error;
@@ -1108,10 +1111,17 @@ export class TMExtension {
       if (!runtime || typeof runtime.load !== 'function') {
         throw new Error('Teachable Machine: The URL loader is not available.');
       }
-      this.model = await runtime.load(
+      const loadedModel = await runtime.load(
         this.modelURL + 'model.json',
         this.modelURL + 'metadata.json'
       );
+      try {
+        this.validateClassAliases(this.classAliases, loadedModel);
+      } catch (error) {
+        await this.releaseOwnedModel(loadedModel);
+        throw error;
+      }
+      this.model = loadedModel;
       this.modelOwnedByExtension = true;
       this.modelLoadMs = Math.round(performance.now() - startedAt);
     } catch (error) {
@@ -1122,14 +1132,21 @@ export class TMExtension {
 
   isModelLoaded() { return Boolean(this.model); }
 
-  usePreparedModel(model) {
+  usePreparedModel(model, classAliases?: ClassAliases) {
     if (!model || typeof model !== 'object') {
       throw new TypeError('TM: Prepared model must be an object.');
     }
     if (this.recognizing && this.model !== model) {
       throw new Error('TM: Stop recognition before changing the active model.');
     }
+    const aliases = classAliases === undefined ? this.classAliases : new ClassAliasMap(classAliases);
+    if (this.recognizing && !this.classAliases.equals(aliases)) {
+      throw new Error('TM: Stop recognition before changing class aliases.');
+    }
+    this.validateClassAliases(aliases, model);
+    const changed = !this.classAliases.equals(aliases);
     this.model = model;
+    if (changed) this.replaceClassAliases(aliases);
     this.modelOwnedByExtension = false;
     this.modelURL = '';
     this.modelLoadMs = 0;
@@ -1152,6 +1169,7 @@ export class TMExtension {
       const startingNewSession = !this.recognizing;
       if (this.recognitionMode !== 'audio' && !this.cameraRunning) await this.startCamera();
       await this.loadModel();
+      this.validateClassAliases(this.classAliases);
       if (startingNewSession && this.featureFlags.temporalPoseScoring) {
         this.startAccumulatedPoseSession();
       }
@@ -1169,7 +1187,7 @@ export class TMExtension {
     this.stopAudioRecognition();
     this.currentPoseName = '';
     this.score = 0;
-    this.predictions = {};
+    this.predictions = Object.create(null);
     this.clearPoseOverlay();
     this.resetAccumulatedPose('stop');
   }
@@ -1224,9 +1242,54 @@ export class TMExtension {
     }));
   }
 
+  private validateClassAliases(aliases: ClassAliasMap, model = this.model) {
+    if (aliases.empty || !model) return;
+    const labels = this.recognitionMode === 'audio'
+      ? model.wordLabels?.() : model.getClassLabels?.();
+    if (Array.isArray(labels)) aliases.validateLabels(labels);
+  }
+
+  getClassAliases(): ClassAliases { return this.classAliases.toConfig(); }
+
+  private replaceClassAliases(aliases: ClassAliasMap) {
+    if (this.classAliases.equals(aliases)) return;
+    if (this.recognizing) throw new Error('TM: Stop recognition before changing class aliases.');
+    this.validateClassAliases(aliases);
+    this.classAliases = aliases;
+    this.classAliasRevision++;
+    this.currentPoseName = '';
+    this.score = 0;
+    this.predictions = Object.create(null);
+    this.resetAccumulatedPose();
+  }
+
+  setClassAliases(aliases: ClassAliases) {
+    this.replaceClassAliases(new ClassAliasMap(aliases));
+  }
+
+  addClassAlias(args) {
+    this.replaceClassAliases(this.classAliases.add(String(args.NAME ?? ''), String(args.ALIAS ?? '')));
+  }
+
+  removeClassAlias(args) {
+    this.replaceClassAliases(this.classAliases.remove(String(args.NAME ?? ''), String(args.ALIAS ?? '')));
+  }
+
+  clearClassAliases() { this.setClassAliases({}); }
+
+  private resolveClassName(value: unknown): string {
+    return this.classAliases.resolve(String(value || ''));
+  }
+
   applyPredictions(prediction) {
+    this.classAliases.validateLabels(prediction.map(result => result.className));
+    if (!this.classAliases.empty) {
+      prediction = prediction.map(result => ({
+        ...result, className: this.classAliases.resolve(result.className)
+      }));
+    }
     let best = {className: '', probability: 0};
-    this.predictions = {};
+    this.predictions = Object.create(null);
     for (const result of prediction) {
       this.predictions[result.className] = result.probability;
       if (result.probability > best.probability) best = result;
@@ -1667,6 +1730,7 @@ export class TMExtension {
         const model = this.model;
         const recognitionMode = this.recognitionMode;
         const viewportRevision = this.poseOverlayViewportRevision;
+        const aliasRevision = this.classAliasRevision;
         const first = this.firstRecognitionMs === 0;
         const startedAt = first ? performance.now() : 0;
         const recognition = await this.trackPreparedModelOperation(
@@ -1678,6 +1742,7 @@ export class TMExtension {
           !this.cameraRunning ||
           !this.recognizing ||
           this.model !== model ||
+          aliasRevision !== this.classAliasRevision ||
           this.recognitionMode !== recognitionMode
         ) {
           // The old result is stale, but a still-running camera keeps its frame loop alive.
@@ -1791,7 +1856,7 @@ export class TMExtension {
   scoreReporter() { return Math.round(this.score * 100) / 100; }
 
   poseScoreReporter(args) {
-    const value = this.predictions[String(args.NAME || '')] || 0;
+    const value = this.predictions[this.resolveClassName(args.NAME)] || 0;
     return Math.round(value * 100) / 100;
   }
 
@@ -1854,7 +1919,7 @@ export class TMExtension {
     const previousPoseName = this.accumulatedPoseName;
     this.accumulatedPoseName = '';
     this.accumulatedScore = 0;
-    this.accumulatedPredictions = {};
+    this.accumulatedPredictions = Object.create(null);
     this.lastAccumulationTime = this.recognizing ? performance.now() : null;
     this.emitAccumulatedPoseChanged(previousPoseName, reason);
   }
@@ -1923,16 +1988,16 @@ export class TMExtension {
   accumulatedScoreReporter() { return this.accumulatedScore; }
 
   accumulatedPoseScoreReporter(args) {
-    const value = this.accumulatedPredictions[String(args.NAME || '')] || 0;
+    const value = this.accumulatedPredictions[this.resolveClassName(args.NAME)] || 0;
     return value;
   }
 
   isPose(args) {
-    return (this.predictions[String(args.NAME || '')] || 0) >= 0.75;
+    return (this.predictions[this.resolveClassName(args.NAME)] || 0) >= 0.75;
   }
 
   isPoseWithThreshold(args) {
-    const name = String(args.NAME || '');
+    const name = this.resolveClassName(args.NAME);
     let threshold = args.THRESHOLD === '' ? 0.75 : Number(args.THRESHOLD);
     if (Number.isNaN(threshold)) threshold = 0.75;
     threshold = Math.max(0, Math.min(1, threshold));

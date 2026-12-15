@@ -21,6 +21,8 @@ export interface PoseModelRegistrationInput {
     name: unknown;
     files: ReadonlyArray<PoseModelFileInput>;
     classAliases?: ClassAliases;
+    /** Canonical labels for the first N model classes, in metadata order. Mutually exclusive with classAliases. */
+    classOrder?: ReadonlyArray<string>;
 }
 export interface PoseModelRegistration {
     readonly name: string;

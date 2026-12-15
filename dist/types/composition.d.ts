@@ -1,3 +1,5 @@
+import { type ClassAliases } from './class-aliases.js';
+export type { ClassAliases } from './class-aliases.js';
 import { type ComputeBackendSelection, type ComputeMode } from './compute-backend.js';
 import { type AccumulatedPoseChangedEventV2, type TMComputeController } from './extension.js';
 import { type PoseBoneStyle, type PoseJointStyle, type PoseKeypointName, type PoseOverlayConfidenceScaling } from './pose-overlay.js';
@@ -18,6 +20,7 @@ export interface PoseModelFileInput {
 export interface PoseModelRegistrationInput {
     name: unknown;
     files: ReadonlyArray<PoseModelFileInput>;
+    classAliases?: ClassAliases;
 }
 export interface PoseModelRegistration {
     readonly name: string;
@@ -77,6 +80,10 @@ export interface TMComposition {
     currentPose(): string;
     confidence(): number;
     confidenceOf(name: unknown): number;
+    setClassAliases(aliases: ClassAliases): void;
+    addClassAlias(name: string, alias: string): void;
+    removeClassAlias(name: string, alias: string): void;
+    clearClassAliases(): void;
     configureAccumulatedPose(input: AccumulatedPoseConfiguration): void;
     resetAccumulatedPose(): void;
     accumulatedPose(): string;

@@ -154,6 +154,31 @@ TensorFlow.jsは、テンソルを「作成時に有効だったバックエン�
 
 その場の信頼度は反応が速い反面、判定の境目付近では揺れます。学習データの質、照明や音声の状態、被写体の収め方、プロジェクトに合ったしきい値のほうが、この機能拡張側でできることよりも結果を左右します。1フレームの誤認識で判定がひっくり返ってほしくない場合は、しきい値を上げるのではなく[蓄積ポーズスコア](#蓄積ポーズスコア)を使ってください。
 
+## クラス名の別名
+
+Teachable Machine の初期クラス名のまま学習し、作品側で正規名を指定できます。
+
+```text
+clear all class aliases
+add alias [Class 1] to class [stand]
+add alias [Class 2] to class [kime]
+start recognition
+```
+
+モデルの実クラス名が Class 1 / Class 2 でも stand / kime でも、現在ラベル・
+蓄積ポーズ・変更イベントは stand / kime になります。信頼度や蓄積スコアの
+問い合わせには正規名・別名の両方を使用できます。複数の別名を設定可能ですが、
+同じモデルに含まれる別々のクラスを統合する設定や衝突は拒否します。
+大文字小文字を区別し、未登録名はそのまま扱います。モデルファイルは変更しません。
+設定変更は認識を停止して行います。モデルURL変更時も設定を保持するため、
+異なる設定が必要な場合は `clear all class aliases` を使用してください。
+
+Composition API では `registerPoseModel` の `classAliases: {stand: ['Class 1'], kime: ['Class 2']}`
+によりモデルごとの設定を保持できます。モデルを有効化した後は
+`setClassAliases(mapping)`、`addClassAlias(name, alias)`、
+`removeClassAlias(name, alias)`、`clearClassAliases()` で変更できます。
+登録結果の labels はモデルの実クラス名です。
+
 ## カメラ・プレビューとモデルが見ているもの
 
 ### カメラを選ぶ

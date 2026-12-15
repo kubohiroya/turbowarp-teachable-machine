@@ -81,6 +81,7 @@ beforeEach(() => {
     createElementNS: vi.fn((_namespace: string, tag: string) => createElement(tag.toUpperCase())),
     head: {appendChild: vi.fn((script: any) => scripts.push(script))},
     addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
     querySelector,
     querySelectorAll
   });
@@ -147,6 +148,56 @@ describe('initializeCameraReadbackContext', () => {
 });
 
 describe('TMExtension', () => {
+  it.each(['pose', 'image', 'audio'])('normalizes %s predictions, lookups and events once', (mode) => {
+    const events: any[] = [];
+    const tm = new TMExtension({accumulatedPoseEvents: true}, {
+      onAccumulatedPoseChanged: event => events.push(event)
+    });
+    tm.setRecognitionMode({MODE: mode});
+    tm.addClassAlias({NAME: 'stand', ALIAS: 'Class 1'});
+    tm.addClassAlias({NAME: 'kime', ALIAS: 'Class 2'});
+    tm.addClassAlias({NAME: 'kime', ALIAS: '決めポーズ'});
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    tm.startAccumulatedPoseSession(0);
+    tm.applyPredictions([{className: 'Class 1', probability: 0.2}, {className: 'Class 2', probability: 0.8}]);
+    expect(tm.currentPoseReporter()).toBe('kime');
+    expect(tm.accumulatedPoseReporter()).toBe('kime');
+    expect(events.at(-1)?.poseName).toBe('kime');
+    for (const name of ['kime', 'Class 2', '決めポーズ']) {
+      expect(tm.poseScoreReporter({NAME: name})).toBe(0.8);
+      expect(tm.accumulatedPoseScoreReporter({NAME: name})).toBeCloseTo(0.8);
+      expect(tm.isPose({NAME: name})).toBe(true);
+      expect(tm.isPoseWithThreshold({NAME: name, THRESHOLD: 0.9})).toBe(false);
+    }
+    tm.applyPredictions([{className: 'stand', probability: 0.1}, {className: 'kime', probability: 0.9}]);
+    expect(tm.poseScoreReporter({NAME: 'Class 2'})).toBe(0.9);
+    tm.removeClassAlias({NAME: 'kime', ALIAS: 'Class 2'});
+    expect(tm.currentPoseReporter()).toBe('');
+    expect(tm.accumulatedPoseReporter()).toBe('');
+    tm.clearClassAliases();
+    tm.applyPredictions([{className: 'Class 2', probability: 0.9}]);
+    expect(tm.currentPoseReporter()).toBe('Class 2');
+    expect(tm.poseScoreReporter({NAME: 'kime'})).toBe(0);
+    tm.dispose();
+  });
+
+  it('rejects alias conflicts transactionally and never merges two model classes', () => {
+    const tm = new TMExtension();
+    tm.setClassAliases({stand: ['Class 1'], kime: ['Class 2']});
+    expect(() => tm.addClassAlias({NAME: 'kime', ALIAS: 'Class 1'})).toThrow(/Conflicting/);
+    expect(() => tm.addClassAlias({NAME: 'Class 1', ALIAS: 'new'})).toThrow(/Conflicting/);
+    expect(() => tm.addClassAlias({NAME: '', ALIAS: 'new'})).toThrow(/non-empty/);
+    expect(() => tm.usePreparedModel({getClassLabels: () => ['stand', 'Class 1']})).toThrow(/Multiple model/);
+    expect(tm.isModelLoaded()).toBe(false);
+    expect(() => tm.applyPredictions([{className: 'stand', probability: 0.6}, {className: 'Class 1', probability: 0.4}])).toThrow(/Multiple model/);
+    expect(tm.getClassAliases()).toEqual({stand: ['Class 1'], kime: ['Class 2']});
+    tm.recognizing = true;
+    expect(() => tm.clearClassAliases()).toThrow(/Stop recognition/);
+    tm.stopRecognition();
+    tm.clearClassAliases();
+    tm.dispose();
+  });
+
   it('exposes the expected extension ID and blocks', () => {
     const info = new TMExtension().getInfo() as {
       id: string;
@@ -165,7 +216,7 @@ describe('TMExtension', () => {
     expect(iconSvg).not.toContain('<rect');
     expect(new TMExtension().versionReporter()).toBe(VERSION);
     expect(VERSION).toBe(`${packageMetadata.version}-typescript`);
-    expect(info.blocks).toHaveLength(50);
+    expect(info.blocks).toHaveLength(53);
     const opcodes = info.blocks.map((block) => block.opcode);
     expect(opcodes).toEqual(expect.arrayContaining([
       'setRecognitionMode',
@@ -173,7 +224,8 @@ describe('TMExtension', () => {
       'startRecognition',
       'stopRecognition',
       'isRecognizing',
-      'firstRecognitionMsReporter'
+      'firstRecognitionMsReporter',
+      'addClassAlias', 'removeClassAlias', 'clearClassAliases'
     ]));
     expect(opcodes).not.toEqual(expect.arrayContaining([
       'startPredict',
@@ -200,7 +252,7 @@ describe('TMExtension', () => {
     }).getInfo() as {
       blocks: Array<{opcode: string}>;
     };
-    expect(info.blocks).toHaveLength(44);
+    expect(info.blocks).toHaveLength(47);
     expect(info.blocks.map((block) => block.opcode)).toEqual(expect.arrayContaining([
       'setAccumulatedPoseParameters',
       'setAccumulatedPoseThreshold',
@@ -223,9 +275,9 @@ describe('TMExtension', () => {
       };
     };
 
-    expect(disabled.blocks).toHaveLength(44);
+    expect(disabled.blocks).toHaveLength(47);
     expect(disabled.blocks.map((block) => block.opcode)).not.toContain('setPoseJointStyle');
-    expect(enabled.blocks).toHaveLength(50);
+    expect(enabled.blocks).toHaveLength(53);
     expect(enabled.blocks.map((block) => block.opcode)).toEqual(expect.arrayContaining([
       'setPoseOverlayVisibility',
       'isPoseOverlayVisible',

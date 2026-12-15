@@ -7,6 +7,106 @@
 (function (Scratch) {
   'use strict';
 
+//#region \0@oxc-project+runtime@0.148.0/helpers/esm/typeof.js
+function _typeof(o) {
+	"@babel/helpers - typeof";
+	return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
+		return typeof o;
+	} : function(o) {
+		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
+	}, _typeof(o);
+}
+//#endregion
+//#region \0@oxc-project+runtime@0.148.0/helpers/esm/toPrimitive.js
+function toPrimitive(t, r) {
+	if ("object" != _typeof(t) || !t) return t;
+	var e = t[Symbol.toPrimitive];
+	if (void 0 !== e) {
+		var i = e.call(t, r || "default");
+		if ("object" != _typeof(i)) return i;
+		throw new TypeError("@@toPrimitive must return a primitive value.");
+	}
+	return ("string" === r ? String : Number)(t);
+}
+//#endregion
+//#region \0@oxc-project+runtime@0.148.0/helpers/esm/toPropertyKey.js
+function toPropertyKey(t) {
+	var i = toPrimitive(t, "string");
+	return "symbol" == _typeof(i) ? i : i + "";
+}
+//#endregion
+//#region \0@oxc-project+runtime@0.148.0/helpers/esm/defineProperty.js
+function _defineProperty(e, r, t) {
+	return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
+		value: t,
+		enumerable: !0,
+		configurable: !0,
+		writable: !0
+	}) : e[r] = t, e;
+}
+//#endregion
+//#region src/class-aliases.ts
+function requireLabel(value) {
+	if (typeof value !== "string" || !value.trim()) throw new Error("TM: Class names and aliases must be non-empty strings.");
+	return value;
+}
+var ClassAliasMap = class ClassAliasMap {
+	constructor(input = {}) {
+		_defineProperty(this, "aliases", /* @__PURE__ */ new Map());
+		if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("TM: Class aliases must be an object.");
+		const names = new Set(Object.keys(input).map(requireLabel));
+		for (const [canonical, aliases] of Object.entries(input)) {
+			if (!Array.isArray(aliases)) throw new Error("TM: Class aliases must be arrays.");
+			for (const candidate of aliases) {
+				const alias = requireLabel(candidate);
+				if (alias === canonical) continue;
+				if (names.has(alias) || this.aliases.has(alias) && this.aliases.get(alias) !== canonical) throw new Error("TM: Conflicting class alias: " + alias);
+				this.aliases.set(alias, canonical);
+			}
+		}
+	}
+	resolve(name) {
+		return this.aliases.get(name) ?? name;
+	}
+	get empty() {
+		return this.aliases.size === 0;
+	}
+	toConfig() {
+		const groups = /* @__PURE__ */ new Map();
+		for (const [alias, canonical] of this.aliases) {
+			if (!groups.has(canonical)) groups.set(canonical, []);
+			groups.get(canonical).push(alias);
+		}
+		return Object.fromEntries([...groups].map(([canonical, aliases]) => [canonical, [...aliases]]));
+	}
+	add(canonical, alias) {
+		requireLabel(canonical);
+		requireLabel(alias);
+		const config = this.toConfig();
+		return new ClassAliasMap({
+			...config,
+			[canonical]: [...Object.hasOwn(config, canonical) ? config[canonical] : [], alias]
+		});
+	}
+	remove(canonical, alias) {
+		requireLabel(canonical);
+		requireLabel(alias);
+		return new ClassAliasMap(Object.fromEntries(Object.entries(this.toConfig()).map(([name, aliases]) => [name, name === canonical ? aliases.filter((value) => value !== alias) : aliases])));
+	}
+	equals(other) {
+		return this.aliases.size === other.aliases.size && [...this.aliases].every(([alias, canonical]) => other.aliases.get(alias) === canonical);
+	}
+	validateLabels(labels) {
+		if (this.empty) return;
+		const seen = /* @__PURE__ */ new Map();
+		for (const raw of labels) {
+			const canonical = this.resolve(raw);
+			if (seen.has(canonical) && seen.get(canonical) !== raw) throw new Error("TM: Multiple model classes resolve to the same class: " + canonical);
+			seen.set(canonical, raw);
+		}
+	}
+};
+//#endregion
 //#region src/config.ts
 var extensionConfig = {
 	id: "kubohiroyatm",
@@ -772,6 +872,44 @@ var block_definitions_default = {
 			} }
 		},
 		{
+			"opcode": "addClassAlias",
+			"blockType": "COMMAND",
+			"text": "add alias [ALIAS] to class [NAME]",
+			"description": "Adds an alternative model label to a canonical class name. Stop recognition before changing aliases.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "stand"
+				},
+				"ALIAS": {
+					"type": "STRING",
+					"defaultValue": "Class 1"
+				}
+			}
+		},
+		{
+			"opcode": "removeClassAlias",
+			"blockType": "COMMAND",
+			"text": "remove alias [ALIAS] from class [NAME]",
+			"description": "Removes one alias from a canonical class name. Stop recognition before changing aliases.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "stand"
+				},
+				"ALIAS": {
+					"type": "STRING",
+					"defaultValue": "Class 1"
+				}
+			}
+		},
+		{
+			"opcode": "clearClassAliases",
+			"blockType": "COMMAND",
+			"text": "clear all class aliases",
+			"description": "Removes all alternative labels. Stop recognition before changing aliases."
+		},
+		{
 			"opcode": "startCamera",
 			"blockType": "COMMAND",
 			"text": "start camera",
@@ -1157,44 +1295,6 @@ var block_definitions_default = {
 		}
 	]
 };
-//#endregion
-//#region \0@oxc-project+runtime@0.148.0/helpers/esm/typeof.js
-function _typeof(o) {
-	"@babel/helpers - typeof";
-	return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-		return typeof o;
-	} : function(o) {
-		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-	}, _typeof(o);
-}
-//#endregion
-//#region \0@oxc-project+runtime@0.148.0/helpers/esm/toPrimitive.js
-function toPrimitive(t, r) {
-	if ("object" != _typeof(t) || !t) return t;
-	var e = t[Symbol.toPrimitive];
-	if (void 0 !== e) {
-		var i = e.call(t, r || "default");
-		if ("object" != _typeof(i)) return i;
-		throw new TypeError("@@toPrimitive must return a primitive value.");
-	}
-	return ("string" === r ? String : Number)(t);
-}
-//#endregion
-//#region \0@oxc-project+runtime@0.148.0/helpers/esm/toPropertyKey.js
-function toPropertyKey(t) {
-	var i = toPrimitive(t, "string");
-	return "symbol" == _typeof(i) ? i : i + "";
-}
-//#endregion
-//#region \0@oxc-project+runtime@0.148.0/helpers/esm/defineProperty.js
-function _defineProperty(e, r, t) {
-	return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
-		value: t,
-		enumerable: !0,
-		configurable: !0,
-		writable: !0
-	}) : e[r] = t, e;
-}
 //#endregion
 //#region src/compute-backend.ts
 /**
@@ -1636,6 +1736,8 @@ function initializeCameraReadbackContext(canvas, _tensorflowBackend) {
 }
 var TMExtension = class {
 	constructor(featureFlags = {}, dependencies = {}) {
+		_defineProperty(this, "classAliases", new ClassAliasMap());
+		_defineProperty(this, "classAliasRevision", 0);
 		_defineProperty(this, "poseOverlayViewportRevision", 0);
 		_defineProperty(this, "handlePosePreviewResize", () => this.updatePoseOverlayViewBox());
 		_defineProperty(this, "fixedEditors", fixedInputRegistration(typeof Scratch === "undefined" ? void 0 : Scratch));
@@ -1671,14 +1773,14 @@ var TMExtension = class {
 		this.activeModelOperations = /* @__PURE__ */ new Map();
 		this.currentPoseName = "";
 		this.score = 0;
-		this.predictions = {};
+		this.predictions = Object.create(null);
 		this.accumulationCoefficient = 1;
 		this.decayCoefficient = .9;
 		this.activeDecayCoefficient = .9;
 		this.accumulatedPoseThreshold = 0;
 		this.accumulatedPoseName = "";
 		this.accumulatedScore = 0;
-		this.accumulatedPredictions = {};
+		this.accumulatedPredictions = Object.create(null);
 		this.lastAccumulationTime = null;
 		this.previewOpacity = .6;
 		this.previewPosition = "bottom-right";
@@ -1806,7 +1908,7 @@ var TMExtension = class {
 		this.firstRecognitionMs = 0;
 		this.currentPoseName = "";
 		this.score = 0;
-		this.predictions = {};
+		this.predictions = Object.create(null);
 		this.clearPoseOverlay();
 		this.resetAccumulatedPose();
 	}
@@ -2032,7 +2134,7 @@ var TMExtension = class {
 			this.cleanupCameraResources();
 			this.currentPoseName = "";
 			this.score = 0;
-			this.predictions = {};
+			this.predictions = Object.create(null);
 		} catch (error) {
 			this.setLastError(error);
 			throw error;
@@ -2251,7 +2353,14 @@ var TMExtension = class {
 			await this.ensureLibrariesLoaded();
 			const runtime = this.activeRuntime();
 			if (!runtime || typeof runtime.load !== "function") throw new Error("Teachable Machine: The URL loader is not available.");
-			this.model = await runtime.load(this.modelURL + "model.json", this.modelURL + "metadata.json");
+			const loadedModel = await runtime.load(this.modelURL + "model.json", this.modelURL + "metadata.json");
+			try {
+				this.validateClassAliases(this.classAliases, loadedModel);
+			} catch (error) {
+				await this.releaseOwnedModel(loadedModel);
+				throw error;
+			}
+			this.model = loadedModel;
 			this.modelOwnedByExtension = true;
 			this.modelLoadMs = Math.round(performance.now() - startedAt);
 		} catch (error) {
@@ -2262,10 +2371,15 @@ var TMExtension = class {
 	isModelLoaded() {
 		return Boolean(this.model);
 	}
-	usePreparedModel(model) {
+	usePreparedModel(model, classAliases) {
 		if (!model || typeof model !== "object") throw new TypeError("TM: Prepared model must be an object.");
 		if (this.recognizing && this.model !== model) throw new Error("TM: Stop recognition before changing the active model.");
+		const aliases = classAliases === void 0 ? this.classAliases : new ClassAliasMap(classAliases);
+		if (this.recognizing && !this.classAliases.equals(aliases)) throw new Error("TM: Stop recognition before changing class aliases.");
+		this.validateClassAliases(aliases, model);
+		const changed = !this.classAliases.equals(aliases);
 		this.model = model;
+		if (changed) this.replaceClassAliases(aliases);
 		this.modelOwnedByExtension = false;
 		this.modelURL = "";
 		this.modelLoadMs = 0;
@@ -2286,6 +2400,7 @@ var TMExtension = class {
 			const startingNewSession = !this.recognizing;
 			if (this.recognitionMode !== "audio" && !this.cameraRunning) await this.startCamera();
 			await this.loadModel();
+			this.validateClassAliases(this.classAliases);
 			if (startingNewSession && this.featureFlags.temporalPoseScoring) this.startAccumulatedPoseSession();
 			this.recognizing = true;
 			if (this.recognitionMode === "audio") await this.startAudioRecognition();
@@ -2300,7 +2415,7 @@ var TMExtension = class {
 		this.stopAudioRecognition();
 		this.currentPoseName = "";
 		this.score = 0;
-		this.predictions = {};
+		this.predictions = Object.create(null);
 		this.clearPoseOverlay();
 		this.resetAccumulatedPose("stop");
 	}
@@ -2343,12 +2458,51 @@ var TMExtension = class {
 			probability: Number(scores[index] ?? 0)
 		}));
 	}
+	validateClassAliases(aliases, model = this.model) {
+		if (aliases.empty || !model) return;
+		const labels = this.recognitionMode === "audio" ? model.wordLabels?.() : model.getClassLabels?.();
+		if (Array.isArray(labels)) aliases.validateLabels(labels);
+	}
+	getClassAliases() {
+		return this.classAliases.toConfig();
+	}
+	replaceClassAliases(aliases) {
+		if (this.classAliases.equals(aliases)) return;
+		if (this.recognizing) throw new Error("TM: Stop recognition before changing class aliases.");
+		this.validateClassAliases(aliases);
+		this.classAliases = aliases;
+		this.classAliasRevision++;
+		this.currentPoseName = "";
+		this.score = 0;
+		this.predictions = Object.create(null);
+		this.resetAccumulatedPose();
+	}
+	setClassAliases(aliases) {
+		this.replaceClassAliases(new ClassAliasMap(aliases));
+	}
+	addClassAlias(args) {
+		this.replaceClassAliases(this.classAliases.add(String(args.NAME ?? ""), String(args.ALIAS ?? "")));
+	}
+	removeClassAlias(args) {
+		this.replaceClassAliases(this.classAliases.remove(String(args.NAME ?? ""), String(args.ALIAS ?? "")));
+	}
+	clearClassAliases() {
+		this.setClassAliases({});
+	}
+	resolveClassName(value) {
+		return this.classAliases.resolve(String(value || ""));
+	}
 	applyPredictions(prediction) {
+		this.classAliases.validateLabels(prediction.map((result) => result.className));
+		if (!this.classAliases.empty) prediction = prediction.map((result) => ({
+			...result,
+			className: this.classAliases.resolve(result.className)
+		}));
 		let best = {
 			className: "",
 			probability: 0
 		};
-		this.predictions = {};
+		this.predictions = Object.create(null);
 		for (const result of prediction) {
 			this.predictions[result.className] = result.probability;
 			if (result.probability > best.probability) best = result;
@@ -2718,10 +2872,11 @@ var TMExtension = class {
 				const model = this.model;
 				const recognitionMode = this.recognitionMode;
 				const viewportRevision = this.poseOverlayViewportRevision;
+				const aliasRevision = this.classAliasRevision;
 				const first = this.firstRecognitionMs === 0;
 				const startedAt = first ? performance.now() : 0;
 				const recognition = await this.trackPreparedModelOperation(model, this.recognizeFrame(model, recognitionMode));
-				if (generation !== this.loopGeneration || !this.cameraRunning || !this.recognizing || this.model !== model || this.recognitionMode !== recognitionMode) {} else {
+				if (generation !== this.loopGeneration || !this.cameraRunning || !this.recognizing || this.model !== model || aliasRevision !== this.classAliasRevision || this.recognitionMode !== recognitionMode) {} else {
 					if (first) this.firstRecognitionMs = Math.round(performance.now() - startedAt);
 					this.refreshPreviewSource();
 					if (this.poseOverlayViewportRevision === viewportRevision) this.renderPoseOverlay(recognition.keypoints);
@@ -2823,7 +2978,7 @@ var TMExtension = class {
 		return Math.round(this.score * 100) / 100;
 	}
 	poseScoreReporter(args) {
-		const value = this.predictions[String(args.NAME || "")] || 0;
+		const value = this.predictions[this.resolveClassName(args.NAME)] || 0;
 		return Math.round(value * 100) / 100;
 	}
 	setAccumulatedPoseParameters(args) {
@@ -2869,7 +3024,7 @@ var TMExtension = class {
 		const previousPoseName = this.accumulatedPoseName;
 		this.accumulatedPoseName = "";
 		this.accumulatedScore = 0;
-		this.accumulatedPredictions = {};
+		this.accumulatedPredictions = Object.create(null);
 		this.lastAccumulationTime = this.recognizing ? performance.now() : null;
 		this.emitAccumulatedPoseChanged(previousPoseName, reason);
 	}
@@ -2922,13 +3077,13 @@ var TMExtension = class {
 		return this.accumulatedScore;
 	}
 	accumulatedPoseScoreReporter(args) {
-		return this.accumulatedPredictions[String(args.NAME || "")] || 0;
+		return this.accumulatedPredictions[this.resolveClassName(args.NAME)] || 0;
 	}
 	isPose(args) {
-		return (this.predictions[String(args.NAME || "")] || 0) >= .75;
+		return (this.predictions[this.resolveClassName(args.NAME)] || 0) >= .75;
 	}
 	isPoseWithThreshold(args) {
-		const name = String(args.NAME || "");
+		const name = this.resolveClassName(args.NAME);
 		let threshold = args.THRESHOLD === "" ? .75 : Number(args.THRESHOLD);
 		if (Number.isNaN(threshold)) threshold = .75;
 		threshold = Math.max(0, Math.min(1, threshold));

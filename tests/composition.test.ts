@@ -1121,6 +1121,46 @@ describe('TM composition API', () => {
     );
   });
 
+  it('keeps class aliases with each model and exposes canonical recognition results', async () => {
+    const webcam = {
+      canvas: element('CANVAS'),
+      webcam: {srcObject: {getTracks: () => []}},
+      setup: vi.fn(async () => undefined), play: vi.fn(async () => undefined), update: vi.fn()
+    };
+    vi.mocked(document.querySelector).mockReturnValue(element());
+    const first = model(['Class 1', 'Class 2']);
+    first.predict.mockResolvedValue([{className: 'Class 1', probability: 0.2}, {className: 'Class 2', probability: 0.8}]);
+    const second = model(['stand', 'jump']);
+    const loaded = [first, second];
+    const tm = createTMComposition({
+      runtime: {Webcam: function () {return webcam;} as never, loadFromFiles: vi.fn(async () => loaded.shift()!)},
+      createFile
+    });
+    await tm.registerPoseModel({name: 'first', files: files(1), classAliases: {stand: ['Class 1'], kime: ['Class 2']}});
+    await tm.registerPoseModel({name: 'second', files: files(2)});
+    tm.activatePoseModel('first');
+    tm.addClassAlias('kime', '決めポーズ');
+    await tm.startRecognition();
+    animationCallbacks.shift()!();
+    await vi.waitFor(() => expect(tm.currentPose()).toBe('kime'));
+    expect(tm.confidenceOf('Class 2')).toBe(0.8);
+    expect(tm.confidenceOf('決めポーズ')).toBe(0.8);
+    expect(() => tm.clearClassAliases()).toThrow(/Stop recognition/);
+    tm.stopRecognition();
+    tm.activatePoseModel('second');
+    await tm.startRecognition();
+    animationCallbacks.shift()!();
+    await vi.waitFor(() => expect(tm.currentPose()).toBe('jump'));
+    expect(tm.confidenceOf('kime')).toBe(0);
+    tm.stopRecognition();
+    tm.activatePoseModel('first');
+    await tm.startRecognition();
+    animationCallbacks.shift()!();
+    await vi.waitFor(() => expect(tm.currentPose()).toBe('kime'));
+    expect(tm.confidenceOf('決めポーズ')).toBe(0.8);
+    await tm.releaseAll();
+  });
+
   it('runs recognition only with the active model and releases camera and models once', async () => {
     const stage = element();
     const canvas = element('CANVAS');

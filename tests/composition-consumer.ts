@@ -76,6 +76,7 @@ const registrationOptions: PoseModelRegistrationOptions = {
 const registration: Promise<PoseModelRegistration> = composition.registerPoseModel(
   {
     name: 'RescuePose',
+    classAliases: {stand: ['Class 1']},
     files: [
       {path: 'model.json', bytes: new Uint8Array([1])},
       {path: 'weights.bin', bytes: new Uint8Array([2])},
@@ -84,6 +85,10 @@ const registration: Promise<PoseModelRegistration> = composition.registerPoseMod
   },
   registrationOptions
 );
+composition.setClassAliases({stand: ['Class 1']});
+composition.addClassAlias('stand', '待機');
+composition.removeClassAlias('stand', '待機');
+composition.clearClassAliases();
 composition.configureAccumulatedPose({
   accumulationPerSecond: 1,
   decayPerSecond: 0.9,

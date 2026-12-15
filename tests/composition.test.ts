@@ -1161,6 +1161,68 @@ describe('TM composition API', () => {
     await tm.releaseAll();
   });
 
+  it('assigns class names by model order even when original names collide, and preserves only noncolliding tails', async () => {
+    const webcam = {
+      canvas: element('CANVAS'),
+      webcam: {srcObject: {getTracks: () => []}},
+      setup: vi.fn(async () => undefined), play: vi.fn(async () => undefined), update: vi.fn()
+    };
+    vi.mocked(document.querySelector).mockReturnValue(element());
+    const reversed = model(['kime', 'stand', 'Class 3']);
+    reversed.predict.mockResolvedValue([
+      {className: 'stand', probability: 0.7},
+      {className: 'Class 3', probability: 0.1},
+      {className: 'kime', probability: 0.2}
+    ]);
+    const collision = model(['Class 1', 'Class 2', 'stand']);
+    collision.predict.mockResolvedValue([
+      {className: 'Class 1', probability: 0.1},
+      {className: 'stand', probability: 0.8},
+      {className: 'Class 2', probability: 0.2}
+    ]);
+    const loaded = [reversed, collision];
+    const tm = createTMComposition({
+      runtime: {Webcam: function () {return webcam;} as never, loadFromFiles: vi.fn(async () => loaded.shift()!)},
+      createFile
+    });
+    expect(await tm.registerPoseModel({name: 'reversed', files: files(1), classOrder: ['stand', 'kime']}))
+      .toEqual({name: 'reversed', labels: ['stand', 'kime', 'Class 3']});
+    expect(await tm.registerPoseModel({name: 'collision', files: files(2), classOrder: ['stand', 'kime']}))
+      .toEqual({name: 'collision', labels: ['stand', 'kime']});
+    tm.activatePoseModel('reversed');
+    await tm.startRecognition();
+    animationCallbacks.shift()!();
+    await vi.waitFor(() => expect(tm.currentPose()).toBe('kime'));
+    expect(tm.confidenceOf('kime')).toBe(0.7);
+    expect(tm.confidenceOf('stand')).toBe(0.2);
+    expect(tm.confidenceOf('Class 3')).toBe(0.1);
+    tm.stopRecognition();
+    tm.activatePoseModel('collision');
+    await tm.startRecognition();
+    animationCallbacks.shift()!();
+    await vi.waitFor(() => expect(tm.currentPose()).toBe('kime'));
+    expect(tm.confidenceOf('stand')).toBe(0.1);
+    expect(tm.confidenceOf('Class 1')).toBe(0.1);
+    expect(tm.confidenceOf('Class 2')).toBe(0.2);
+    await tm.releaseAll();
+    expect(reversed.model.dispose).toHaveBeenCalledTimes(1);
+    expect(collision.posenetModel.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects invalid classOrder and disposes a model with insufficient metadata classes', async () => {
+    const short = model(['Class 1']);
+    const loadFromFiles = vi.fn(async () => short);
+    const tm = createTMComposition({runtime: {Webcam: class {} as never, loadFromFiles}, createFile});
+    const input = {name: 'class-order', files: files(1)};
+    await expect(tm.registerPoseModel({...input, classOrder: ['same', 'same']})).rejects.toThrow(/unique/);
+    await expect(tm.registerPoseModel({...input, classOrder: ['stand'], classAliases: {}})).rejects.toThrow(/not both/);
+    expect(loadFromFiles).not.toHaveBeenCalled();
+    await expect(tm.registerPoseModel({...input, classOrder: ['stand', 'kime']})).rejects.toThrow(/enough distinct/);
+    expect(short.model.dispose).toHaveBeenCalledTimes(1);
+    expect(short.posenetModel.dispose).toHaveBeenCalledTimes(1);
+    await tm.releaseAll();
+  });
+
   it('runs recognition only with the active model and releases camera and models once', async () => {
     const stage = element();
     const canvas = element('CANVAS');

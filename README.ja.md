@@ -156,6 +156,8 @@ TensorFlow.jsは、テンソルを「作成時に有効だったバックエン�
 
 ## クラス名の別名
 
+Composition API のポーズモデル登録では `classOrder: ['stand', 'kime']` も指定できます。公開されたモデルの先頭から順に正規名を付け、指定外の後続クラスは衝突しない限り元の名を保ちます。結果は `registration.labels` で確認でき、元の名前と正規名が重なるときは正規名が優先されます。`classAliases` とは併用できません。
+
 Teachable Machine の初期クラス名のまま学習し、作品側で正規名を指定できます。
 
 ```text

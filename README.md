@@ -195,6 +195,8 @@ anything this extension can do for you. When a decision should survive a single 
 
 ## Class aliases
 
+Composition pose model registration also accepts `classOrder: ['stand', 'kime']` when labels should be assigned by the model’s published class order rather than by name. It renames the first N classes, leaves unlisted trailing classes unchanged unless their names collide with the ordered labels, and returns the resulting names in `registration.labels`. Canonical names take priority over overlapping original names. Use either `classOrder` or `classAliases`, not both.
+
 Keep the default Teachable Machine labels and give them stable names in the project:
 
 ```text

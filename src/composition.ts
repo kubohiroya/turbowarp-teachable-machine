@@ -51,6 +51,8 @@ export interface PoseModelRegistrationInput {
   name: unknown;
   files: ReadonlyArray<PoseModelFileInput>;
   classAliases?: ClassAliases;
+  /** Canonical labels for the first N model classes, in metadata order. Mutually exclusive with classAliases. */
+  classOrder?: ReadonlyArray<string>;
 }
 
 export interface PoseModelRegistration {
@@ -159,6 +161,8 @@ export interface TMCompositionOptions {
 type LoadedPoseModel = {
   dispose?: () => void | Promise<void>;
   getClassLabels?: () => unknown;
+  estimatePose?: (input: unknown) => unknown;
+  predict?: (input: unknown) => Promise<ReadonlyArray<{className: string; probability: number}>>;
   model?: unknown;
   posenetModel?: unknown;
 };
@@ -171,12 +175,14 @@ type ModelEntry = {
   model: LoadedPoseModel;
   registration: PoseModelRegistration;
   classAliases: ClassAliasMap;
+  ordered: boolean;
 };
 
 type RegistrationRequest = {
   name: string;
   files: ReturnType<typeof validateFiles>;
   classAliases: ClassAliasMap;
+  classOrder: ReadonlyArray<string> | undefined;
   version: number;
   controller: AbortController;
   externalSignal?: AbortSignal;
@@ -258,6 +264,57 @@ function labelsFor(model: LoadedPoseModel): ReadonlyArray<string> {
     throw compositionError('TM-COMPOSITION-004', 'Loaded pose model returned invalid labels.');
   }
   return Object.freeze([...labels]);
+}
+
+function classOrderFor(input: PoseModelRegistrationInput): ReadonlyArray<string> | undefined {
+  if (input.classOrder === undefined) return undefined;
+  if (input.classAliases !== undefined) {
+    throw compositionError('TM-COMPOSITION-001', 'Use classOrder or classAliases, not both.');
+  }
+  if (!Array.isArray(input.classOrder) || !input.classOrder.length ||
+      [...input.classOrder].some(label => typeof label !== 'string' || !label.trim()) ||
+      new Set(input.classOrder).size !== input.classOrder.length) {
+    throw compositionError('TM-COMPOSITION-001', 'classOrder must contain unique, non-empty canonical labels.');
+  }
+  return Object.freeze([...input.classOrder]);
+}
+
+function orderedPoseModel(
+  model: LoadedPoseModel,
+  raw: ReadonlyArray<string>,
+  order: ReadonlyArray<string>
+): {model: LoadedPoseModel; labels: ReadonlyArray<string>; aliases: ClassAliasMap} {
+  if (raw.length < order.length || new Set(raw).size !== raw.length || raw.some(label => !label.trim()) ||
+      typeof model.predict !== 'function' || typeof model.estimatePose !== 'function') {
+    throw compositionError('TM-COMPOSITION-004', 'Loaded pose model does not expose enough distinct classes for classOrder.');
+  }
+  const labels = Object.freeze([...order, ...raw.slice(order.length).filter(label => !order.includes(label))]);
+  const remap = new Map<string, string>();
+  const alternativeNames: Array<[string, string[]]> = [];
+  for (const [index, inputLabel] of raw.entries()) {
+    if (index >= order.length && order.includes(inputLabel)) continue;
+    const canonical = order[index] ?? inputLabel;
+    remap.set(inputLabel, canonical);
+    if (canonical !== inputLabel && !labels.includes(inputLabel)) {
+      alternativeNames.push([canonical, [inputLabel]]);
+    }
+  }
+  const predict = model.predict.bind(model);
+  return {
+    labels,
+    aliases: new ClassAliasMap(Object.fromEntries(alternativeNames)),
+    model: {
+      ...(Object.hasOwn(model, 'model') ? {model: model.model} : {}),
+      ...(Object.hasOwn(model, 'posenetModel') ? {posenetModel: model.posenetModel} : {}),
+      dispose: model.dispose?.bind(model),
+      getClassLabels: () => labels,
+      estimatePose: model.estimatePose.bind(model),
+      predict: async (input) => (await predict(input)).flatMap(result => {
+        const className = remap.get(result.className);
+        return className === undefined ? [] : [{...result, className}];
+      })
+    }
+  };
 }
 
 function defaultCreateFile(bytes: Uint8Array, name: string, mimeType: string): File {
@@ -890,7 +947,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
         `TM failed to load model ${request.name}.`
       );
     }
-    const model = loaded as LoadedPoseModel;
+    let model = loaded as LoadedPoseModel;
     if (!hasCompleteDisposalContract(model)) {
       await disposeModel(model);
     }
@@ -899,16 +956,22 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
       throw abortError(request.name);
     }
     let registration: PoseModelRegistration;
+    let aliases = request.classAliases;
     try {
-      registration = Object.freeze({name: request.name, labels: labelsFor(model)});
-      request.classAliases.validateLabels(registration.labels);
-      if (activeName === request.name) extension.usePreparedModel(model, request.classAliases.toConfig());
+      let labels = labelsFor(model);
+      if (request.classOrder) {
+        const ordered = orderedPoseModel(model, labels, request.classOrder);
+        ({model, labels, aliases} = ordered);
+      }
+      registration = Object.freeze({name: request.name, labels});
+      aliases.validateLabels(labels);
+      if (activeName === request.name) extension.usePreparedModel(model, aliases.toConfig());
     } catch (error) {
       await disposeModel(model);
       throw error;
     }
     const previous = models.get(request.name);
-    models.set(request.name, {model, registration, classAliases: request.classAliases});
+    models.set(request.name, {model, registration, classAliases: aliases, ordered: Boolean(request.classOrder)});
     if (previous) await disposeModel(previous.model);
     if (requestWasCancelled(request)) {
       if (models.get(request.name)?.model === model) models.delete(request.name);
@@ -965,6 +1028,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
     name: string,
     files: ReturnType<typeof validateFiles>,
     classAliases: ClassAliasMap,
+    classOrder: ReadonlyArray<string> | undefined,
     version: number,
     externalSignal?: AbortSignal
   ): RegistrationRequest {
@@ -978,6 +1042,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
       name,
       files,
       classAliases,
+      classOrder,
       version,
       controller: new AbortController(),
       externalSignal,
@@ -1000,6 +1065,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
     name: string,
     files: ReturnType<typeof validateFiles>,
     classAliases: ClassAliasMap,
+    classOrder: ReadonlyArray<string> | undefined,
     externalSignal?: AbortSignal
   ): RegistrationRequest | undefined {
     if (modelInitializationPolicy !== 'latest-needed') return undefined;
@@ -1009,6 +1075,8 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
         request.name === name &&
         request.externalSignal === externalSignal &&
         request.classAliases.equals(classAliases) &&
+        request.classOrder?.length === classOrder?.length &&
+        (classOrder === undefined || classOrder.every((name, index) => request.classOrder?.[index] === name)) &&
         sameValidatedFiles(request.files, files)
       ) {
         return request;
@@ -1021,6 +1089,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
     ensureActive();
     const entry = activeName === null ? undefined : models.get(activeName);
     if (!entry) throw compositionError('TM-COMPOSITION-006', 'Activate a pose model before configuring aliases.');
+    if (entry.ordered) throw compositionError('TM-COMPOSITION-001', 'Class aliases are fixed for a model registered with classOrder.');
     return entry;
   }
 
@@ -1037,6 +1106,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
       let files: ReturnType<typeof validateFiles>;
       let version: number;
       let classAliases: ClassAliasMap;
+      let classOrder: ReadonlyArray<string> | undefined;
       let signal: AbortSignal | undefined;
       try {
         ensureActive();
@@ -1047,6 +1117,7 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
         ({signal} = validateRegistrationOptions(registrationOptions));
         if (signal?.aborted) throw abortError(name);
         files = validateFiles(input, createFile);
+        classOrder = classOrderFor(input);
         classAliases = new ClassAliasMap(input.classAliases);
         if (activeName === name && extension.isRecognizing()) {
           throw compositionError(
@@ -1054,13 +1125,13 @@ export function createTMComposition(options: TMCompositionOptions): TMCompositio
             `Stop recognition before replacing active pose model ${name}.`
           );
         }
-        const equivalent = equivalentRegistrationRequest(name, files, classAliases, signal);
+        const equivalent = equivalentRegistrationRequest(name, files, classAliases, classOrder, signal);
         if (equivalent) return equivalent.promise;
         version = nextVersion(name);
       } catch (error) {
         return Promise.reject(error);
       }
-      const request = createRegistrationRequest(name, files, classAliases, version, signal);
+      const request = createRegistrationRequest(name, files, classAliases, classOrder, version, signal);
       const operation = trackRegistration(name, request.promise);
       if (!request.settled) scheduleRegistrationRequest(request);
       return operation;

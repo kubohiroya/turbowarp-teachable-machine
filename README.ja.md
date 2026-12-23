@@ -14,7 +14,7 @@
 
 ## 最小デモ
 
-[TurboWarp Editorで開く](https://turbowarp.org/editor?project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-teachable-machine%2Fsamples%2Frecognize-two-labels.sb3) · [SB3](https://kubohiroya.github.io/turbowarp-teachable-machine/samples/recognize-two-labels.sb3)
+[TurboWarp Plus Editorで開く](https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=ja&project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-teachable-machine%2Fsamples%2Frecognize-two-labels.sb3) · [SB3](https://kubohiroya.github.io/turbowarp-teachable-machine/samples/recognize-two-labels.sb3)
 
 緑の旗は未開始状態です。Lで自作のDark/Light明度モデルだけを読み込み、青いStartを明示クリックするとカメラ権限を求め画像認識を開始します。SでstopCameraし、認識・プレビューを停止します。明るい/暗い無地の対象をカメラに示してラベルとscoreを確認してください。モデルはRGB平均値を使う手定義の32byte重みで、Google Teachable Machineで学習した一般画像分類モデルではありません。
 

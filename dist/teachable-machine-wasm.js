@@ -65938,7 +65938,7 @@ var m9 = o((() => {})), GVe = /* @__PURE__ */ s(((e) => {
 	e.drawKeypoints = r.drawKeypoints, e.drawSkeleton = r.drawSkeleton, e.drawPoint = r.drawPoint, e.drawSegment = r.drawSegment, e.version = g9().version;
 })), y9 = /* @__PURE__ */ u(KVe(), 1), b9 = /* @__PURE__ */ u(ZVe(), 1), x9 = {
 	name: "@kubohiroya/turbowarp-teachable-machine",
-	version: "4.6.1",
+	version: "4.6.2",
 	devDependencies: {
 		"@tensorflow/tfjs": "4.22.0",
 		"@tensorflow/tfjs-backend-wasm": "4.22.0",
@@ -67436,7 +67436,18 @@ var L9 = {
 			text: "last error",
 			description: "Returns the latest recorded error message."
 		}
-	]
+	],
+	menus: {
+		positionMenu: { acceptReporters: !0 },
+		previewMirroringMenu: { acceptReporters: !0 },
+		recognitionMirroringMenu: { acceptReporters: !0 },
+		recognitionModeMenu: { acceptReporters: !0 },
+		computeModeMenu: { acceptReporters: !0 },
+		poseOverlayVisibilityMenu: { acceptReporters: !0 },
+		poseKeypointMenu: { acceptReporters: !0 },
+		poseConfidencePropertyMenu: { acceptReporters: !0 },
+		cameraMenu: { acceptReporters: !0 }
+	}
 }, xHe = {
 	temporalPoseScoring: !0,
 	accumulatedPoseEvents: !1,
@@ -67769,63 +67780,63 @@ var XHe = class {
 			})),
 			menus: {
 				positionMenu: {
-					acceptReporters: !0,
+					...L9.menus.positionMenu,
 					items: NHe.map((e) => ({
 						text: Scratch.translate(e.text),
 						value: e.value
 					}))
 				},
 				previewMirroringMenu: {
-					acceptReporters: !0,
+					...L9.menus.previewMirroringMenu,
 					items: U9.map((e) => ({
 						text: Scratch.translate(e.text),
 						value: e.value
 					}))
 				},
 				recognitionMirroringMenu: {
-					acceptReporters: !0,
+					...L9.menus.recognitionMirroringMenu,
 					items: U9.map((e) => ({
 						text: Scratch.translate(e.text),
 						value: e.value
 					}))
 				},
 				recognitionModeMenu: {
-					acceptReporters: !0,
+					...L9.menus.recognitionModeMenu,
 					items: LHe.map((e) => ({
 						text: Scratch.translate(e.text),
 						value: e.value
 					}))
 				},
 				computeModeMenu: {
-					acceptReporters: !0,
+					...L9.menus.computeModeMenu,
 					items: IHe.map((e) => ({
 						text: Scratch.translate(e.text),
 						value: e.value
 					}))
 				},
 				poseOverlayVisibilityMenu: {
-					acceptReporters: !0,
+					...L9.menus.poseOverlayVisibilityMenu,
 					items: zHe.map((e) => ({
 						text: Scratch.translate(e.text),
 						value: e.value
 					}))
 				},
 				poseKeypointMenu: {
-					acceptReporters: !0,
+					...L9.menus.poseKeypointMenu,
 					items: R9.map((e) => ({
 						text: e,
 						value: e
 					}))
 				},
 				poseConfidencePropertyMenu: {
-					acceptReporters: !0,
+					...L9.menus.poseConfidencePropertyMenu,
 					items: VHe.map((e) => ({
 						text: Scratch.translate(e.text),
 						value: e.value
 					}))
 				},
 				cameraMenu: {
-					acceptReporters: !0,
+					...L9.menus.cameraMenu,
 					items: "getCameraMenuItems"
 				}
 			}

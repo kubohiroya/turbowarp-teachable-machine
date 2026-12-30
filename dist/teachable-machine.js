@@ -3,6 +3,9 @@
 // Description: Use Teachable Machine pose, image, or audio models for recognition in TurboWarp.
 // By: Hiroya Kubo
 // License: MPL-2.0
+// Version: 4.6.2
+// Package: @kubohiroya/turbowarp-teachable-machine
+// Repository: https://github.com/kubohiroya/turbowarp-teachable-machine
 
 (function (Scratch) {
   'use strict';
@@ -1293,7 +1296,18 @@ var block_definitions_default = {
 			"text": "last error",
 			"description": "Returns the latest recorded error message."
 		}
-	]
+	],
+	menus: {
+		"positionMenu": { "acceptReporters": true },
+		"previewMirroringMenu": { "acceptReporters": true },
+		"recognitionMirroringMenu": { "acceptReporters": true },
+		"recognitionModeMenu": { "acceptReporters": true },
+		"computeModeMenu": { "acceptReporters": true },
+		"poseOverlayVisibilityMenu": { "acceptReporters": true },
+		"poseKeypointMenu": { "acceptReporters": true },
+		"poseConfidencePropertyMenu": { "acceptReporters": true },
+		"cameraMenu": { "acceptReporters": true }
+	}
 };
 //#endregion
 //#region src/compute-backend.ts
@@ -1415,7 +1429,7 @@ function confidenceMultiplier(value) {
 //#region src/package-metadata.ts
 var packageMetadata = {
 	"name": "@kubohiroya/turbowarp-teachable-machine",
-	"version": "4.6.1",
+	"version": "4.6.2",
 	"devDependencies": {
 		"@tensorflow/tfjs": "4.22.0",
 		"@tensorflow/tfjs-backend-wasm": "4.22.0",
@@ -1827,63 +1841,63 @@ var TMExtension = class {
 			})),
 			menus: {
 				positionMenu: {
-					acceptReporters: true,
+					...block_definitions_default.menus.positionMenu,
 					items: POSITION_ITEMS.map((item) => ({
 						text: Scratch.translate(item.text),
 						value: item.value
 					}))
 				},
 				previewMirroringMenu: {
-					acceptReporters: true,
+					...block_definitions_default.menus.previewMirroringMenu,
 					items: PREVIEW_MIRRORING_ITEMS.map((item) => ({
 						text: Scratch.translate(item.text),
 						value: item.value
 					}))
 				},
 				recognitionMirroringMenu: {
-					acceptReporters: true,
+					...block_definitions_default.menus.recognitionMirroringMenu,
 					items: PREVIEW_MIRRORING_ITEMS.map((item) => ({
 						text: Scratch.translate(item.text),
 						value: item.value
 					}))
 				},
 				recognitionModeMenu: {
-					acceptReporters: true,
+					...block_definitions_default.menus.recognitionModeMenu,
 					items: RECOGNITION_MODE_ITEMS.map((item) => ({
 						text: Scratch.translate(item.text),
 						value: item.value
 					}))
 				},
 				computeModeMenu: {
-					acceptReporters: true,
+					...block_definitions_default.menus.computeModeMenu,
 					items: COMPUTE_MODE_ITEMS.map((item) => ({
 						text: Scratch.translate(item.text),
 						value: item.value
 					}))
 				},
 				poseOverlayVisibilityMenu: {
-					acceptReporters: true,
+					...block_definitions_default.menus.poseOverlayVisibilityMenu,
 					items: POSE_OVERLAY_VISIBILITY_ITEMS.map((item) => ({
 						text: Scratch.translate(item.text),
 						value: item.value
 					}))
 				},
 				poseKeypointMenu: {
-					acceptReporters: true,
+					...block_definitions_default.menus.poseKeypointMenu,
 					items: POSE_KEYPOINT_NAMES.map((part) => ({
 						text: part,
 						value: part
 					}))
 				},
 				poseConfidencePropertyMenu: {
-					acceptReporters: true,
+					...block_definitions_default.menus.poseConfidencePropertyMenu,
 					items: POSE_CONFIDENCE_PROPERTY_ITEMS.map((item) => ({
 						text: Scratch.translate(item.text),
 						value: item.value
 					}))
 				},
 				cameraMenu: {
-					acceptReporters: true,
+					...block_definitions_default.menus.cameraMenu,
 					items: "getCameraMenuItems"
 				}
 			}

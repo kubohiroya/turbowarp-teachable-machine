@@ -82,19 +82,19 @@ WebGPU/WebGL/WASM/CPUの全バックエンド、3種類のWASMバイナリ、並
 軽量版のバージョン固定CDN URLは、対応する成果物の公開後に利用できます。
 
 ```text
-https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-teachable-machine@4.6.1/dist/teachable-machine.js
+https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-teachable-machine@4.6.2/dist/teachable-machine.js
 ```
 
 合成ランタイムは、縮小済みの第三者バンドルを書き換えることなく、同じ検証済み成果物を読み込んだり同梱したりできます。
 
 ```text
-https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-teachable-machine@4.6.1/dist/runtime.js
+https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-teachable-machine@4.6.2/dist/runtime.js
 ```
 
 公開済みパッケージを別のプロジェクトに追加するには次のようにします。
 
 ```sh
-pnpm add --save-exact @kubohiroya/turbowarp-teachable-machine@4.6.1
+pnpm add --save-exact @kubohiroya/turbowarp-teachable-machine@4.6.2
 ```
 
 ### 名前について
@@ -491,7 +491,7 @@ WebGPU版・WASM版をテキストとファイルから読み込む4通りの認
 
 ### npmへの公開
 
-npmへの公開には、長期間有効な書き込みトークンではなくGitHub Actionsのtrusted publishingを使います。npmのパッケージ設定で、`kubohiroya/turbowarp-teachable-machine`のワークフローファイル`publish-npm.yml`を`npm publish`について信頼する設定にしてください。注釈付きのリリースタグとGitHub Releaseを作ったうえで、そのタグを指定して**Publish npm package**を起動します。ワークフローはタグをチェックアウトし、`package.json`と完全に一致することを確認し、すべてのチェックを実行してから、短命のOIDC資格情報で公開します。自動化を戻したい場合は、npmのパッケージ設定からtrusted publisherを外してください。リポジトリーに書き込みトークンを追加しないでください。
+npmへの公開には、長期間有効な書き込みトークンではなくGitHub Actionsのtrusted publishingを使います。npmのパッケージ設定で、`kubohiroya/turbowarp-teachable-machine`のワークフローファイル`release.yml`を`npm publish`について信頼する設定にしてください。npmにまだ無い版の`package.json`を`main`へマージすると公開されます。ワークフローはすべてのチェックを実行し、マージコミットに`v<version>`タグを付け、GitHub Releaseを作り、短命のOIDC資格情報で公開します。版を変えないマージでは何も公開しません。自動化を戻したい場合は、npmのパッケージ設定からtrusted publisherを外してください。リポジトリーに書き込みトークンを追加しないでください。
 
 ## 外部ライブラリー
 

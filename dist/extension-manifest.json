@@ -1,0 +1,464 @@
+{
+  "formatVersion": 1,
+  "id": "kubohiroyatm",
+  "blocks": [
+    {
+      "opcode": "accumulatedPoseReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "accumulatedPoseScoreReporter",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "accumulatedScoreReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "addClassAlias",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "ALIAS",
+          "type": "STRING"
+        },
+        {
+          "id": "NAME",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "cameraCountReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "cameraDeviceIdReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "cameraDeviceNameReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "cameraMsReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "clearClassAliases",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
+      "opcode": "computeBackendReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "computeModeReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "currentPoseReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "firstRecognitionMsReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "hidePreview",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
+      "opcode": "isCameraRunning",
+      "blockType": "BOOLEAN",
+      "arguments": []
+    },
+    {
+      "opcode": "isModelLoaded",
+      "blockType": "BOOLEAN",
+      "arguments": []
+    },
+    {
+      "opcode": "isPose",
+      "blockType": "BOOLEAN",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "isPoseOverlayVisible",
+      "blockType": "BOOLEAN",
+      "arguments": []
+    },
+    {
+      "opcode": "isPoseWithThreshold",
+      "blockType": "BOOLEAN",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
+        },
+        {
+          "id": "THRESHOLD",
+          "type": "NUMBER"
+        }
+      ]
+    },
+    {
+      "opcode": "isPreviewVisible",
+      "blockType": "BOOLEAN",
+      "arguments": []
+    },
+    {
+      "opcode": "isRecognizing",
+      "blockType": "BOOLEAN",
+      "arguments": []
+    },
+    {
+      "opcode": "lastErrorReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "loadModel",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
+      "opcode": "modelLoadMsReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "poseScoreReporter",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "previewMirroringReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "recognitionMirroringReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "recognitionModeReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "refreshCameraList",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
+      "opcode": "removeClassAlias",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "ALIAS",
+          "type": "STRING"
+        },
+        {
+          "id": "NAME",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "resetAccumulatedPose",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
+      "opcode": "scoreReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "setAccumulatedPoseParameters",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "ACCUMULATION",
+          "type": "NUMBER"
+        },
+        {
+          "id": "DECAY",
+          "type": "NUMBER"
+        }
+      ]
+    },
+    {
+      "opcode": "setAccumulatedPoseThreshold",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "THRESHOLD",
+          "type": "NUMBER"
+        }
+      ]
+    },
+    {
+      "opcode": "setCameraSelection",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "CAMERA",
+          "type": "STRING",
+          "menu": "cameraMenu"
+        }
+      ]
+    },
+    {
+      "opcode": "setComputeMode",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "MODE",
+          "type": "STRING",
+          "menu": "computeModeMenu"
+        }
+      ]
+    },
+    {
+      "opcode": "setModelURL",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "URL",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "setPoseBoneStyle",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "COLOR",
+          "type": "STRING"
+        },
+        {
+          "id": "OPACITY",
+          "type": "NUMBER"
+        },
+        {
+          "id": "WIDTH",
+          "type": "NUMBER"
+        }
+      ]
+    },
+    {
+      "opcode": "setPoseConfidenceScaling",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "PROPERTY",
+          "type": "STRING",
+          "menu": "poseConfidencePropertyMenu"
+        },
+        {
+          "id": "STATE",
+          "type": "STRING",
+          "menu": "poseOverlayVisibilityMenu"
+        }
+      ]
+    },
+    {
+      "opcode": "setPoseJointStyle",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "COLOR",
+          "type": "STRING"
+        },
+        {
+          "id": "OPACITY",
+          "type": "NUMBER"
+        },
+        {
+          "id": "PART",
+          "type": "STRING",
+          "menu": "poseKeypointMenu"
+        },
+        {
+          "id": "RADIUS",
+          "type": "NUMBER"
+        }
+      ]
+    },
+    {
+      "opcode": "setPoseOverlayMinimumConfidence",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "CONFIDENCE",
+          "type": "NUMBER"
+        }
+      ]
+    },
+    {
+      "opcode": "setPoseOverlayVisibility",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "VISIBILITY",
+          "type": "STRING",
+          "menu": "poseOverlayVisibilityMenu"
+        }
+      ]
+    },
+    {
+      "opcode": "setPreviewMirroring",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "MIRRORING",
+          "type": "STRING",
+          "menu": "previewMirroringMenu"
+        }
+      ]
+    },
+    {
+      "opcode": "setPreviewOpacity",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "OPACITY",
+          "type": "NUMBER"
+        }
+      ]
+    },
+    {
+      "opcode": "setPreviewPosition",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "POSITION",
+          "type": "STRING",
+          "menu": "positionMenu"
+        }
+      ]
+    },
+    {
+      "opcode": "setRecognitionMirroring",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "MIRRORING",
+          "type": "STRING",
+          "menu": "recognitionMirroringMenu"
+        }
+      ]
+    },
+    {
+      "opcode": "setRecognitionMode",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "MODE",
+          "type": "STRING",
+          "menu": "recognitionModeMenu"
+        }
+      ]
+    },
+    {
+      "opcode": "showPreview",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
+      "opcode": "startCamera",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
+      "opcode": "startRecognition",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
+      "opcode": "stopCamera",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
+      "opcode": "stopRecognition",
+      "blockType": "COMMAND",
+      "arguments": []
+    },
+    {
+      "opcode": "versionReporter",
+      "blockType": "REPORTER",
+      "arguments": []
+    }
+  ],
+  "menus": [
+    {
+      "id": "cameraMenu",
+      "acceptReporters": true
+    },
+    {
+      "id": "computeModeMenu",
+      "acceptReporters": true
+    },
+    {
+      "id": "poseConfidencePropertyMenu",
+      "acceptReporters": true
+    },
+    {
+      "id": "poseKeypointMenu",
+      "acceptReporters": true
+    },
+    {
+      "id": "poseOverlayVisibilityMenu",
+      "acceptReporters": true
+    },
+    {
+      "id": "positionMenu",
+      "acceptReporters": true
+    },
+    {
+      "id": "previewMirroringMenu",
+      "acceptReporters": true
+    },
+    {
+      "id": "recognitionMirroringMenu",
+      "acceptReporters": true
+    },
+    {
+      "id": "recognitionModeMenu",
+      "acceptReporters": true
+    }
+  ]
+}

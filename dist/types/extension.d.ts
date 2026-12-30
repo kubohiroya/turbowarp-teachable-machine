@@ -102,64 +102,64 @@ export declare class TMExtension {
         }[];
         menus: {
             positionMenu: {
-                acceptReporters: boolean;
                 items: {
                     text: any;
                     value: string;
                 }[];
+                acceptReporters: boolean;
             };
             previewMirroringMenu: {
-                acceptReporters: boolean;
                 items: {
                     text: any;
                     value: string;
                 }[];
+                acceptReporters: boolean;
             };
             recognitionMirroringMenu: {
-                acceptReporters: boolean;
                 items: {
                     text: any;
                     value: string;
                 }[];
+                acceptReporters: boolean;
             };
             recognitionModeMenu: {
-                acceptReporters: boolean;
                 items: {
                     text: any;
                     value: RecognitionMode;
                 }[];
+                acceptReporters: boolean;
             };
             computeModeMenu: {
-                acceptReporters: boolean;
                 items: {
                     text: any;
                     value: "auto" | "webgpu" | "webgl" | "wasm" | "cpu";
                 }[];
+                acceptReporters: boolean;
             };
             poseOverlayVisibilityMenu: {
-                acceptReporters: boolean;
                 items: {
                     text: any;
                     value: string;
                 }[];
+                acceptReporters: boolean;
             };
             poseKeypointMenu: {
-                acceptReporters: boolean;
                 items: {
                     text: "nose" | "leftEye" | "rightEye" | "leftEar" | "rightEar" | "leftShoulder" | "rightShoulder" | "leftElbow" | "rightElbow" | "leftWrist" | "rightWrist" | "leftHip" | "rightHip" | "leftKnee" | "rightKnee" | "leftAnkle" | "rightAnkle";
                     value: "nose" | "leftEye" | "rightEye" | "leftEar" | "rightEar" | "leftShoulder" | "rightShoulder" | "leftElbow" | "rightElbow" | "leftWrist" | "rightWrist" | "leftHip" | "rightHip" | "leftKnee" | "rightKnee" | "leftAnkle" | "rightAnkle";
                 }[];
+                acceptReporters: boolean;
             };
             poseConfidencePropertyMenu: {
-                acceptReporters: boolean;
                 items: {
                     text: any;
                     value: PoseOverlayConfidenceProperty;
                 }[];
+                acceptReporters: boolean;
             };
             cameraMenu: {
-                acceptReporters: boolean;
                 items: string;
+                acceptReporters: boolean;
             };
         };
     };

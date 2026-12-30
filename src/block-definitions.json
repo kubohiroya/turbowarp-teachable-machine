@@ -54,5 +54,16 @@
     {"opcode":"modelLoadMsReporter","blockType":"REPORTER","text":"model load time (ms)","description":"Returns model load time in milliseconds."},
     {"opcode":"firstRecognitionMsReporter","blockType":"REPORTER","text":"first recognition time (ms)","description":"Returns first recognition time in milliseconds."},
     {"opcode":"lastErrorReporter","blockType":"REPORTER","text":"last error","description":"Returns the latest recorded error message."}
-  ]
+  ],
+  "menus": {
+    "positionMenu": {"acceptReporters": true},
+    "previewMirroringMenu": {"acceptReporters": true},
+    "recognitionMirroringMenu": {"acceptReporters": true},
+    "recognitionModeMenu": {"acceptReporters": true},
+    "computeModeMenu": {"acceptReporters": true},
+    "poseOverlayVisibilityMenu": {"acceptReporters": true},
+    "poseKeypointMenu": {"acceptReporters": true},
+    "poseConfidencePropertyMenu": {"acceptReporters": true},
+    "cameraMenu": {"acceptReporters": true}
+  }
 }

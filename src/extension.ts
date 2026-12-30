@@ -500,51 +500,51 @@ export class TMExtension {
         })),
       menus: {
         positionMenu: {
-          acceptReporters: true,
+          ...definitions.menus.positionMenu,
           items: POSITION_ITEMS.map((item) => ({text: Scratch.translate(item.text), value: item.value}))
         },
         previewMirroringMenu: {
-          acceptReporters: true,
+          ...definitions.menus.previewMirroringMenu,
           items: PREVIEW_MIRRORING_ITEMS.map((item) => ({text: Scratch.translate(item.text), value: item.value}))
         },
         recognitionMirroringMenu: {
-          acceptReporters: true,
+          ...definitions.menus.recognitionMirroringMenu,
           items: PREVIEW_MIRRORING_ITEMS.map((item) => ({text: Scratch.translate(item.text), value: item.value}))
         },
         recognitionModeMenu: {
-          acceptReporters: true,
+          ...definitions.menus.recognitionModeMenu,
           items: RECOGNITION_MODE_ITEMS.map((item) => ({
             text: Scratch.translate(item.text),
             value: item.value
           }))
         },
         computeModeMenu: {
-          acceptReporters: true,
+          ...definitions.menus.computeModeMenu,
           items: COMPUTE_MODE_ITEMS.map((item) => ({
             text: Scratch.translate(item.text),
             value: item.value
           }))
         },
         poseOverlayVisibilityMenu: {
-          acceptReporters: true,
+          ...definitions.menus.poseOverlayVisibilityMenu,
           items: POSE_OVERLAY_VISIBILITY_ITEMS.map((item) => ({
             text: Scratch.translate(item.text),
             value: item.value
           }))
         },
         poseKeypointMenu: {
-          acceptReporters: true,
+          ...definitions.menus.poseKeypointMenu,
           items: POSE_KEYPOINT_NAMES.map((part) => ({text: part, value: part}))
         },
         poseConfidencePropertyMenu: {
-          acceptReporters: true,
+          ...definitions.menus.poseConfidencePropertyMenu,
           items: POSE_CONFIDENCE_PROPERTY_ITEMS.map((item) => ({
             text: Scratch.translate(item.text),
             value: item.value
           }))
         },
         cameraMenu: {
-          acceptReporters: true,
+          ...definitions.menus.cameraMenu,
           items: 'getCameraMenuItems'
         }
       }

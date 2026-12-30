@@ -96,7 +96,7 @@ Existing Scratch extension IDs, opcodes, and runtime API names remain compatible
 The version-pinned lightweight build uses this CDN URL after publication:
 
 ```text
-https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-teachable-machine@4.6.1/dist/teachable-machine.js
+https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-teachable-machine@4.6.2/dist/teachable-machine.js
 ```
 
 The lightweight extension loads one reviewed browser runtime that contains one TensorFlow.js 4.22.0
@@ -108,13 +108,13 @@ Composite runtimes can load or embed the same artifact without rewriting a minif
 bundle:
 
 ```text
-https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-teachable-machine@4.6.1/dist/runtime.js
+https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-teachable-machine@4.6.2/dist/runtime.js
 ```
 
 To add the published package to another project:
 
 ```sh
-pnpm add --save-exact @kubohiroya/turbowarp-teachable-machine@4.6.1
+pnpm add --save-exact @kubohiroya/turbowarp-teachable-machine@4.6.2
 ```
 
 ### Names
@@ -1106,12 +1106,11 @@ the browser version and SHA-256 of each tested JavaScript file.
 ### npm publishing
 
 npm publication uses GitHub Actions trusted publishing rather than a long-lived write token. The npm
-package settings must trust `kubohiroya/turbowarp-teachable-machine`, workflow file
-`publish-npm.yml`, for `npm publish`. Once the annotated release tag and the GitHub Release exist,
-dispatch **Publish npm package** with that tag: the workflow checks out the tag, verifies that it
-matches `package.json` exactly, runs the complete check, and publishes through a short-lived OIDC
-credential. Roll the automation back by removing the trusted publisher in npm package settings; do
-not add a write token to the repository.
+package settings must trust `kubohiroya/turbowarp-teachable-machine`, workflow file `release.yml`, for
+`npm publish`. Merging into `main` a `package.json` version that npm does not have yet publishes it: the
+workflow runs the complete check, tags the merge commit `v<version>`, creates the GitHub Release, and
+publishes through a short-lived OIDC credential. Other merges publish nothing. Roll the automation back
+by removing the trusted publisher in npm package settings; do not add a write token to the repository.
 
 ## External libraries
 

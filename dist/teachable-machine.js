@@ -3,7 +3,7 @@
 // Description: Use Teachable Machine pose, image, or audio models for recognition in TurboWarp.
 // By: Hiroya Kubo
 // License: MPL-2.0
-// Version: 4.6.2
+// Version: 4.6.3
 // Package: @kubohiroya/turbowarp-teachable-machine
 // Repository: https://github.com/kubohiroya/turbowarp-teachable-machine
 
@@ -1429,7 +1429,7 @@ function confidenceMultiplier(value) {
 //#region src/package-metadata.ts
 var packageMetadata = {
 	"name": "@kubohiroya/turbowarp-teachable-machine",
-	"version": "4.6.2",
+	"version": "4.6.3",
 	"devDependencies": {
 		"@tensorflow/tfjs": "4.22.0",
 		"@tensorflow/tfjs-backend-wasm": "4.22.0",

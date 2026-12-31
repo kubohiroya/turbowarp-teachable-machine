@@ -18,8 +18,8 @@ importers:
   .:
     devDependencies:
       '@kubohiroya/turbowarp-camera-source':
-        specifier: ^0.26.2
-        version: 0.26.2
+        specifier: ^0.27.0
+        version: 0.27.0
       '@kubohiroya/turbowarp-extension-data-editor':
         specifier: ^0.11.5
         version: 0.11.5(react@18.3.1)
@@ -227,8 +227,8 @@ packages:
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
 
-  '@kubohiroya/turbowarp-camera-source@0.26.2':
-    resolution: {integrity: sha512-2Xskx4CuwBl+vEEqbDLClgPo8Adwdlzrdi0qm0o/IV5g8J13c1J2ipWuZb+THRPfAY5HC4bbWzRlENW0WtQeCg==}
+  '@kubohiroya/turbowarp-camera-source@0.27.0':
+    resolution: {integrity: sha512-h0OCFz7HV/xT0bLSD2NAf2UqqNUAZw9jUrZhRAEWJrkXTRHeW8azI+g8n0NKmCCcJYTiLL0ed+BMQmsyFAOk6A==}
     engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/turbowarp-extension-data-editor@0.11.5':
@@ -1185,7 +1185,7 @@ snapshots:
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
 
-  '@kubohiroya/turbowarp-camera-source@0.26.2': {}
+  '@kubohiroya/turbowarp-camera-source@0.27.0': {}
 
   '@kubohiroya/turbowarp-extension-data-editor@0.11.5(react@18.3.1)':
     dependencies:

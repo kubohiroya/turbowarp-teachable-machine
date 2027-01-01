@@ -21,7 +21,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - name: Verify minimal demos
-        run: node scripts/build-samples.mjs --check && node --test scripts/verify-samples.mjs
+        run: pnpm run samples:check
       - uses: actions/upload-artifact@v4
         with:
           name: turbowarp-teachable-machine
@@ -44,7 +44,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - name: Verify minimal demos
-        run: node scripts/build-samples.mjs --check && node --test scripts/verify-samples.mjs
+        run: pnpm run samples:check
       - uses: actions/upload-artifact@v4
         with:
           name: turbowarp-teachable-machine

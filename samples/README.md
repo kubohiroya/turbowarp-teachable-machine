@@ -13,10 +13,9 @@
 `recognize-two-labels/project.json`とSVGを編集しNode.js 26で生成します。
 
 ```sh
-node scripts/build-samples.mjs
-node scripts/build-samples.mjs --check
-node --test scripts/verify-samples.mjs
-node scripts/prepare-pages.mjs
+pnpm run samples:build
+pnpm run samples:check
+pnpm run pages:build
 ```
 
 unsandboxed用JSはSB3へ同梱し、配布JSをそのまま使うため、TurboWarp Plus Editorでは確認画面なしに開きます。依存がある場合は全ID/URLを記録し、同梱JSはlicense/revision/SHA256を保持します。自動確認は音声・実機・点滅を開始せず初期状態/安全なcancel分岐だけを検証します。未検証を成功と表現しません。

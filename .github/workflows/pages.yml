@@ -8,8 +8,8 @@ on:
       - .github/workflows/pages.yml
       - samples/**
       - dist/**
-      - scripts/*samples.mjs
-      - scripts/prepare-pages.mjs
+      - package.json
+      - pnpm-lock.yaml
   workflow_dispatch:
 
 permissions:
@@ -26,11 +26,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Verify samples and prepare Pages
-        run: node scripts/prepare-pages.mjs
+        run: pnpm run pages:build
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload static site

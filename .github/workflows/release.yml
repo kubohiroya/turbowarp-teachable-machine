@@ -116,7 +116,10 @@ jobs:
       - name: Create ZIP archive
         run: |
           cd dist
-          zip -r ../turbowarp-teachable-machine.zip .
+          # The archive records file times. Fix them, so that every run for one commit attaches the same bytes.
+          # Sort the names too: zip -r follows the order of the file system.
+          find . -type f -exec env TZ=UTC touch -t 198001010000.00 {} +
+          find . -type f | LC_ALL=C sort | TZ=UTC zip -X ../turbowarp-teachable-machine.zip -@
       - name: Attach to the GitHub Release
         # An attachment that already exists must be byte-identical: a release driver may have
         # uploaded its locally verified archive first, and a differing CI build stops here,

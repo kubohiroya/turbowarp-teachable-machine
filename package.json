@@ -73,6 +73,9 @@
     "docs": "node scripts/generate-readme.ts",
     "docs:check": "npm run docs && git diff --exit-code -- README.md",
     "docs:pages:check": "node scripts/check-pages.ts",
+    "samples:build": "turbowarp-extension-tools samples build",
+    "samples:check": "turbowarp-extension-tools samples check",
+    "pages:build": "turbowarp-extension-tools pages",
     "release:consistency:check": "node scripts/check-release-consistency.ts",
     "check:dist": "npm run build && git diff --exit-code -- dist",
     "archive:check": "node scripts/check-github-archive.ts",
@@ -85,6 +88,7 @@
   "devDependencies": {
     "@kubohiroya/turbowarp-camera-source": "^0.27.0",
     "@kubohiroya/turbowarp-extension-manifest": "^0.11.0",
+    "@kubohiroya/turbowarp-extension-tools": "^0.1.2",
     "@kubohiroya/vite-plugin-turbowarp-extension": "^1.1.0",
     "@teachablemachine/image": "0.8.5",
     "@teachablemachine/pose": "0.8.6",

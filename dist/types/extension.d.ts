@@ -78,7 +78,7 @@ export declare class TMExtension {
     [key: string]: any;
     private classAliases;
     private classAliasRevision;
-    private showsMore;
+    private readonly palette;
     private poseOverlayViewportRevision;
     private readonly handlePosePreviewResize;
     constructor(featureFlags?: Partial<FeatureFlags>, dependencies?: TMExtensionDependencies);
@@ -90,9 +90,10 @@ export declare class TMExtension {
         name: any;
         docsURI: string;
         blockIconURI: `data:image/svg+xml,${string}`;
-        blocks: (Record<string, unknown> & {
+        blocks: Array<Record<string, unknown> & {
             opcode?: string;
-        })[];
+            hideFromPalette?: boolean;
+        }>;
         menus: {
             positionMenu: {
                 items: {

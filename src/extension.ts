@@ -1,5 +1,6 @@
+import {createPalette} from '@kubohiroya/turbowarp-runtime-adapter/palette';
 import {ClassAliasMap, type ClassAliases} from './class-aliases.js';
-import {paletteBlocks} from './palette.js';
+import {PALETTE} from './palette.js';
 import {extensionConfig} from './config.js';
 import {fixedInputRegistration} from './fixed-input-editors.js';
 import definitions from './block-definitions.json' with {type: 'json'};
@@ -397,7 +398,7 @@ export class TMExtension {
   [key: string]: any;
   private classAliases = new ClassAliasMap();
   private classAliasRevision = 0;
-  private showsMore = false;
+  private readonly palette = createPalette(EXTENSION_ID, PALETTE);
   private poseOverlayViewportRevision = 0;
   private readonly handlePosePreviewResize = () => this.updatePoseOverlayViewBox();
 
@@ -476,8 +477,7 @@ export class TMExtension {
 
   /** The button under the blocks. */
   toggleMoreBlocks(): void {
-    this.showsMore = !this.showsMore;
-    void Scratch.vm?.extensionManager?.refreshBlocks?.(EXTENSION_ID)?.catch(() => undefined);
+    this.palette.toggleMore(Scratch.vm?.extensionManager);
   }
 
   getInfo() {
@@ -488,7 +488,7 @@ export class TMExtension {
       name: Scratch.translate(definitions.extensionName),
       docsURI: DOCS_URI,
       blockIconURI: BLOCK_ICON_URI,
-      blocks: paletteBlocks(Scratch, this.showsMore, definitions.blocks
+      blocks: this.palette.arrange(Scratch, definitions.blocks
         .filter((block: any) => !block.featureFlag || this.featureFlags[block.featureFlag])
         .map((block: any) => ({
           opcode: block.opcode,
@@ -505,7 +505,7 @@ export class TMExtension {
               }
             ]))
           } : {})
-        }))),
+        }))) as Array<Record<string, unknown> & {opcode?: string; hideFromPalette?: boolean}>,
       menus: {
         positionMenu: {
           ...definitions.menus.positionMenu,

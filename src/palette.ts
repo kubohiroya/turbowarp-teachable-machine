@@ -1,13 +1,7 @@
-/** What the palette shows, in order. */
-export interface PaletteSection {
-  label: string;
-  labelJa: string;
-  opcodes: readonly string[];
-  /** Shown after the button for more blocks is pressed. */
-  more?: boolean;
-}
+import type {PaletteSection} from '@kubohiroya/turbowarp-runtime-adapter/palette';
 
-export const PALETTE: readonly PaletteSection[] = [
+/** What the palette shows, in order. `satisfies` keeps the bundled package out of the published types. */
+export const PALETTE = [
   {
     label: 'Prepare',
     labelJa: '準備する',
@@ -90,42 +84,4 @@ export const PALETTE: readonly PaletteSection[] = [
       'firstRecognitionMsReporter', 'versionReporter'
     ]
   }
-];
-
-type Block = Record<string, unknown> & {opcode?: string};
-
-interface PaletteHost {
-  BlockType: Record<string, string>;
-  translate: {(text: string): string; readonly language?: string};
-}
-
-/**
- * The blocks under headings, with the less common ones behind a button. `blocks` are those this extension
- * offers. One that is not shown is still declared, as a hidden one, because the VM learns the blocks of saved
- * projects from this list.
- */
-export function paletteBlocks(scratch: PaletteHost, showsMore: boolean, blocks: readonly Block[]): Block[] {
-  const {LABEL, BUTTON} = scratch.BlockType;
-  const japanese = /^ja(?:-|$)/iu.test(scratch.translate.language ?? '');
-  const text = (en: string, ja: string): string => (japanese ? ja : scratch.translate(en));
-  const inSection = ({opcodes}: PaletteSection): Block[] =>
-    opcodes.flatMap((opcode) => blocks.filter((block) => block.opcode === opcode));
-  const sections = (more: boolean) => PALETTE.filter((section) => Boolean(section.more) === more);
-  const list = (more: boolean): Block[] => sections(more).flatMap((section) => {
-    const members = inSection(section);
-    return members.length === 0 ? []
-      : [...(LABEL ? [{blockType: LABEL, text: text(section.label, section.labelJa)}] : []), ...members];
-  });
-  // A host without buttons could never open the rest, so it shows everything.
-  if (!BUTTON) return [...list(false), ...list(true)];
-  const button = {
-    blockType: BUTTON,
-    func: 'toggleMoreBlocks',
-    text: showsMore ? text('Hide more blocks', '詳しいブロックを隠す') : text('Show more blocks', '詳しいブロックを表示')
-  };
-  return [
-    ...list(false),
-    button,
-    ...(showsMore ? list(true) : sections(true).flatMap(inSection).map((block) => ({...block, hideFromPalette: true})))
-  ];
-}
+] satisfies readonly PaletteSection[];

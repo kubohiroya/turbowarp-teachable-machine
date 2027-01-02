@@ -8,6 +8,7 @@ interface ScratchApi {
     register(extension: TurboWarpExtension): void;
   };
   vm?: {
+    extensionManager?: {refreshBlocks?(extensionId: string): Promise<unknown>};
     runtime?: {
       emit(eventName: string, payload: unknown): void;
       ext_kubohiroyatm?: {
@@ -15,12 +16,13 @@ interface ScratchApi {
       };
     };
   };
-  BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT', string>;
+  BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT', string> & Partial<Record<'LABEL' | 'BUTTON', string>>;
   ArgumentType: Record<'STRING' | 'NUMBER' | 'BOOLEAN', string>;
-  translate(
-    value: string | {default: string; description?: string},
-    placeholders?: Record<string, string | number>
-  ): string;
+  translate: {
+    (value: string | {default: string; description?: string}, placeholders?: Record<string, string | number>): string;
+    /** The language the editor shows, when the host tells it. */
+    readonly language?: string;
+  };
 }
 
 declare const Scratch: ScratchApi;

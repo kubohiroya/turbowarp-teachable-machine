@@ -1,4 +1,5 @@
 import {ClassAliasMap, type ClassAliases} from './class-aliases.js';
+import {paletteBlocks} from './palette.js';
 import {extensionConfig} from './config.js';
 import {fixedInputRegistration} from './fixed-input-editors.js';
 import definitions from './block-definitions.json' with {type: 'json'};
@@ -396,6 +397,7 @@ export class TMExtension {
   [key: string]: any;
   private classAliases = new ClassAliasMap();
   private classAliasRevision = 0;
+  private showsMore = false;
   private poseOverlayViewportRevision = 0;
   private readonly handlePosePreviewResize = () => this.updatePoseOverlayViewBox();
 
@@ -472,6 +474,12 @@ export class TMExtension {
 
   private readonly fixedEditors = fixedInputRegistration(typeof Scratch === 'undefined' ? undefined : Scratch);
 
+  /** The button under the blocks. */
+  toggleMoreBlocks(): void {
+    this.showsMore = !this.showsMore;
+    void Scratch.vm?.extensionManager?.refreshBlocks?.(EXTENSION_ID)?.catch(() => undefined);
+  }
+
   getInfo() {
     const visibleOpcodes = definitions.blocks.filter((block: any) => !block.featureFlag || this.featureFlags[block.featureFlag]).map((block: any) => `${EXTENSION_ID}_${block.opcode}`);
     this.fixedEditors.ensure(visibleOpcodes);
@@ -480,7 +488,7 @@ export class TMExtension {
       name: Scratch.translate(definitions.extensionName),
       docsURI: DOCS_URI,
       blockIconURI: BLOCK_ICON_URI,
-      blocks: definitions.blocks
+      blocks: paletteBlocks(Scratch, this.showsMore, definitions.blocks
         .filter((block: any) => !block.featureFlag || this.featureFlags[block.featureFlag])
         .map((block: any) => ({
           opcode: block.opcode,
@@ -497,7 +505,7 @@ export class TMExtension {
               }
             ]))
           } : {})
-        })),
+        }))),
       menus: {
         positionMenu: {
           ...definitions.menus.positionMenu,

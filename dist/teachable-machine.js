@@ -3,13 +3,73 @@
 // Description: Use Teachable Machine pose, image, or audio models for recognition in TurboWarp.
 // By: Hiroya Kubo
 // License: MPL-2.0
-// Version: 4.6.6
+// Version: 4.6.7
 // Package: @kubohiroya/turbowarp-teachable-machine
 // Repository: https://github.com/kubohiroya/turbowarp-teachable-machine
 
 (function (Scratch) {
   'use strict';
 
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.2/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/extension.js
+var isJapanese = ({ translate }) => /^ja(?:-|$)/i.test(translate?.language ?? "");
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.2/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/palette.js
+/** The palette of an extension: headings, and a button for the less common blocks. No DOM and no VM. */
+/** The method of the extension that the button calls. TurboWarp looks it up by name on the extension. */
+var PALETTE_BUTTON_METHOD = "toggleMoreBlocks";
+/**
+* Puts the blocks that `getInfo` offers under headings. Every block given comes back once, also those that the palette
+* does not show: the VM learns the blocks of saved projects from here, so they are declared with `hideFromPalette`.
+* That is so for the sections with `more` until `showsMore`, and always for a block that is in no section.
+*/
+function arrangePalette(scratch, sections, blocks, showsMore) {
+	const { LABEL, BUTTON } = scratch.BlockType;
+	const text = (en, ja) => isJapanese(scratch) ? ja : scratch.translate(en);
+	const members = ({ opcodes }) => opcodes.flatMap((opcode) => blocks.filter((block) => block.opcode === opcode));
+	const list = (more) => sections.filter((section) => Boolean(section.more) === more).flatMap((section) => {
+		const found = members(section);
+		return found.length === 0 ? [] : [...LABEL ? [{
+			blockType: LABEL,
+			text: text(section.label, section.labelJa)
+		}] : [], ...found];
+	});
+	const common = list(false);
+	const others = list(true);
+	const hide = (entries) => entries.filter(({ opcode }) => opcode !== void 0).map((block) => ({
+		...block,
+		hideFromPalette: true
+	}));
+	const listed = new Set(sections.flatMap(({ opcodes }) => opcodes));
+	const unlisted = hide(blocks.filter(({ opcode }) => opcode !== void 0 && !listed.has(opcode)));
+	if (!BUTTON || others.length === 0) return [
+		...common,
+		...others,
+		...unlisted
+	];
+	const button = {
+		blockType: BUTTON,
+		func: PALETTE_BUTTON_METHOD,
+		text: showsMore ? text("Hide more blocks", "詳しいブロックを隠す") : text("Show more blocks", "詳しいブロックを表示")
+	};
+	return [
+		...common,
+		button,
+		...showsMore ? others : hide(others),
+		...unlisted
+	];
+}
+/** The palette of one extension, which remembers whether it shows more blocks until the page is closed. */
+function createPalette(extensionId, sections) {
+	let showsMore = false;
+	return {
+		arrange: (scratch, blocks) => arrangePalette(scratch, sections, blocks, showsMore),
+		toggleMore(manager) {
+			showsMore = !showsMore;
+			manager?.refreshBlocks?.(extensionId)?.catch(() => void 0);
+		}
+	};
+}
+//#endregion
 //#region \0@oxc-project+runtime@0.148.0/helpers/esm/typeof.js
 function _typeof(o) {
 	"@babel/helpers - typeof";
@@ -111,6 +171,7 @@ var ClassAliasMap = class ClassAliasMap {
 };
 //#endregion
 //#region src/palette.ts
+/** What the palette shows, in order. `satisfies` keeps the bundled package out of the published types. */
 var PALETTE = [
 	{
 		label: "Prepare",
@@ -237,39 +298,6 @@ var PALETTE = [
 		]
 	}
 ];
-/**
-* The blocks under headings, with the less common ones behind a button. `blocks` are those this extension
-* offers. One that is not shown is still declared, as a hidden one, because the VM learns the blocks of saved
-* projects from this list.
-*/
-function paletteBlocks(scratch, showsMore, blocks) {
-	const { LABEL, BUTTON } = scratch.BlockType;
-	const japanese = /^ja(?:-|$)/iu.test(scratch.translate.language ?? "");
-	const text = (en, ja) => japanese ? ja : scratch.translate(en);
-	const inSection = ({ opcodes }) => opcodes.flatMap((opcode) => blocks.filter((block) => block.opcode === opcode));
-	const sections = (more) => PALETTE.filter((section) => Boolean(section.more) === more);
-	const list = (more) => sections(more).flatMap((section) => {
-		const members = inSection(section);
-		return members.length === 0 ? [] : [...LABEL ? [{
-			blockType: LABEL,
-			text: text(section.label, section.labelJa)
-		}] : [], ...members];
-	});
-	if (!BUTTON) return [...list(false), ...list(true)];
-	const button = {
-		blockType: BUTTON,
-		func: "toggleMoreBlocks",
-		text: showsMore ? text("Hide more blocks", "詳しいブロックを隠す") : text("Show more blocks", "詳しいブロックを表示")
-	};
-	return [
-		...list(false),
-		button,
-		...showsMore ? list(true) : sections(true).flatMap(inSection).map((block) => ({
-			...block,
-			hideFromPalette: true
-		}))
-	];
-}
 //#endregion
 //#region src/config.ts
 var extensionConfig = {
@@ -1685,7 +1713,7 @@ function confidenceMultiplier(value) {
 //#region src/package-metadata.ts
 var packageMetadata = {
 	"name": "@kubohiroya/turbowarp-teachable-machine",
-	"version": "4.6.6",
+	"version": "4.6.7",
 	"devDependencies": {
 		"@tensorflow/tfjs": "4.22.0",
 		"@tensorflow/tfjs-backend-wasm": "4.22.0",
@@ -2008,7 +2036,7 @@ var TMExtension = class {
 	constructor(featureFlags = {}, dependencies = {}) {
 		_defineProperty(this, "classAliases", new ClassAliasMap());
 		_defineProperty(this, "classAliasRevision", 0);
-		_defineProperty(this, "showsMore", false);
+		_defineProperty(this, "palette", createPalette(EXTENSION_ID, PALETTE));
 		_defineProperty(this, "poseOverlayViewportRevision", 0);
 		_defineProperty(this, "handlePosePreviewResize", () => this.updatePoseOverlayViewBox());
 		_defineProperty(this, "fixedEditors", fixedInputRegistration(typeof Scratch === "undefined" ? void 0 : Scratch));
@@ -2079,8 +2107,7 @@ var TMExtension = class {
 	}
 	/** The button under the blocks. */
 	toggleMoreBlocks() {
-		this.showsMore = !this.showsMore;
-		Scratch.vm?.extensionManager?.refreshBlocks?.(EXTENSION_ID)?.catch(() => void 0);
+		this.palette.toggleMore(Scratch.vm?.extensionManager);
 	}
 	getInfo() {
 		const visibleOpcodes = block_definitions_default.blocks.filter((block) => !block.featureFlag || this.featureFlags[block.featureFlag]).map((block) => `${EXTENSION_ID}_${block.opcode}`);
@@ -2090,7 +2117,7 @@ var TMExtension = class {
 			name: Scratch.translate(block_definitions_default.extensionName),
 			docsURI: DOCS_URI,
 			blockIconURI: BLOCK_ICON_URI,
-			blocks: paletteBlocks(Scratch, this.showsMore, block_definitions_default.blocks.filter((block) => !block.featureFlag || this.featureFlags[block.featureFlag]).map((block) => ({
+			blocks: this.palette.arrange(Scratch, block_definitions_default.blocks.filter((block) => !block.featureFlag || this.featureFlags[block.featureFlag]).map((block) => ({
 				opcode: block.opcode,
 				blockType: Scratch.BlockType[block.blockType],
 				text: Scratch.translate(block.text),

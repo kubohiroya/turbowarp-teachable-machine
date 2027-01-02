@@ -78,28 +78,21 @@ export declare class TMExtension {
     [key: string]: any;
     private classAliases;
     private classAliasRevision;
+    private showsMore;
     private poseOverlayViewportRevision;
     private readonly handlePosePreviewResize;
     constructor(featureFlags?: Partial<FeatureFlags>, dependencies?: TMExtensionDependencies);
     private readonly fixedEditors;
+    /** The button under the blocks. */
+    toggleMoreBlocks(): void;
     getInfo(): {
         id: string;
         name: any;
         docsURI: string;
         blockIconURI: `data:image/svg+xml,${string}`;
-        blocks: {
-            arguments?: {
-                [k: string]: {
-                    menu?: any;
-                    type: any;
-                    defaultValue: any;
-                };
-            };
-            disableMonitor?: boolean;
-            opcode: any;
-            blockType: any;
-            text: any;
-        }[];
+        blocks: (Record<string, unknown> & {
+            opcode?: string;
+        })[];
         menus: {
             positionMenu: {
                 items: {

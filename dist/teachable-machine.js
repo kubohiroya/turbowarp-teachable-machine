@@ -3,7 +3,7 @@
 // Description: Use Teachable Machine pose, image, or audio models for recognition in TurboWarp.
 // By: Hiroya Kubo
 // License: MPL-2.0
-// Version: 4.6.4
+// Version: 4.6.6
 // Package: @kubohiroya/turbowarp-teachable-machine
 // Repository: https://github.com/kubohiroya/turbowarp-teachable-machine
 
@@ -122,7 +122,7 @@ var extensionConfig = {
 	blockIconURI: `data:image/svg+xml,${encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\"><circle cx=\"24\" cy=\"15\" r=\"4\" fill=\"#4C97FF\"/><path d=\"M24 20v10M24 23l-7 4M24 23l7 4M24 30l-5 9M24 30l5 9\" fill=\"none\" stroke=\"#4C97FF\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M9 15V9h6M39 15V9h-6M9 33v6h6M39 33v6h-6\" fill=\"none\" stroke=\"#59C059\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>")}`
 };
 //#endregion
-//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.8_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-schema.js
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.12_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-schema.js
 var numberToken = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u;
 var invalidNumber = Object.freeze({
 	kind: "invalid",
@@ -153,12 +153,86 @@ function parseFixedNumberInput(input) {
 	}) : invalidNumber;
 }
 //#endregion
-//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.8_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-owner.js
-/** Registers at once, and again for each project until disposed. */
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.12_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-bindings.js
+/** Reads a saved number. Spellings such as `001` are projections only; blank and nonfinite text throws. */
+function readFixedNumber(value) {
+	if (typeof value !== "string" && typeof value !== "number" || typeof value === "string" && value.trim() === "") throw new TypeError("Invalid numeric projection.");
+	const number = Number(value);
+	if (!Number.isFinite(number)) throw new TypeError("Invalid numeric projection.");
+	return number;
+}
+var validateCandidate = ({ argument, validate }, accepts) => (candidate, _context, snapshot) => {
+	try {
+		if (accepts(candidate) && (!validate || validate(candidate, snapshot))) return [];
+	} catch (_a) {}
+	return [{
+		path: argument,
+		message: "Check this value before saving."
+	}];
+};
+var labelled = ({ label, help }) => ({
+	...label === void 0 ? {} : { label },
+	...help === void 0 ? {} : { help }
+});
+/** A number input: old spellings are shown, and only a strict new number is written. */
+function fixedNumberBinding(options) {
+	return {
+		argument: options.argument,
+		schemaBundle: options.schemaBundle,
+		control: {
+			kind: "number",
+			...labelled(options)
+		},
+		read: readFixedNumber,
+		encode(value) {
+			const parsed = parseFixedNumberInput(value);
+			if (parsed.kind !== "valid") throw new TypeError("Invalid new number.");
+			return parsed.token;
+		},
+		validateCandidate: validateCandidate(options, (candidate) => {
+			readFixedNumber(candidate);
+			return true;
+		})
+	};
+}
+/** A closed list of values. An unknown saved value is shown as it is until a choice replaces it. */
+function fixedChoiceBinding(options) {
+	const { choices, normalize = (value) => value } = options;
+	const known = (value) => choices.some((choice) => choice.value === value);
+	return {
+		argument: options.argument,
+		schemaBundle: options.schemaBundle,
+		control: {
+			kind: "enum",
+			...labelled(options),
+			choices
+		},
+		read(value) {
+			if (typeof value !== "string") throw new TypeError("Invalid string projection.");
+			const choice = normalize(value);
+			return known(choice) ? choice : value;
+		},
+		encode(value) {
+			if (typeof value !== "string" || !known(value)) throw new TypeError("Invalid new enum value.");
+			return value;
+		},
+		validateCandidate: validateCandidate(options, known)
+	};
+}
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.12_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/block-editor-registration.js
+var methods = {
+	fixedInputs: "registerFixedInputEditor",
+	schemaBundles: "registerSchemaBundle",
+	sourceEditors: "registerSourceEditor"
+};
+/** Registers at once, and again for each project until disposed. Kinds that the GUI lacks are left out. */
 function startRegistration(scratch, runtime, definitions) {
 	const { gui = {} } = scratch || {};
 	const api = gui.blockEditors;
-	if (!api || api.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return void 0;
+	if (!api || api.apiVersion !== 1) return void 0;
+	const kinds = Object.keys(methods).filter((kind) => definitions[kind] && typeof api[methods[kind]] === "function");
+	if (!kinds.length) return void 0;
 	const events = runtime || {};
 	const removers = [];
 	let registered = false;
@@ -168,13 +242,13 @@ function startRegistration(scratch, runtime, definitions) {
 		registered = false;
 		for (const remove of removers.splice(0).reverse()) remove();
 	};
-	const register = () => {
-		if (disposed || registered) return;
+	const read = () => kinds.map((kind) => [methods[kind], definitions[kind]()]);
+	const add = (groups) => {
 		registered = true;
 		try {
-			for (const definition of definitions) {
-				const remove = api.registerFixedInputEditor(definition);
-				if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
+			for (const [method, group] of groups) for (const definition of group) {
+				const remove = api[method](definition);
+				if (typeof remove !== "function") throw new TypeError("Invalid block editor registration disposer.");
 				removers.push(remove);
 			}
 		} catch (error) {
@@ -182,12 +256,21 @@ function startRegistration(scratch, runtime, definitions) {
 			throw error;
 		}
 	};
+	const register = () => {
+		if (!disposed && !registered) add(read());
+	};
+	const refresh = () => {
+		if (disposed || between) return;
+		const groups = read();
+		release();
+		add(groups);
+	};
 	const restore = () => {
 		between = false;
 		try {
 			register();
 		} catch (error) {
-			console.error("Fixed input editors were not registered again:", error);
+			console.error("Block editors were not registered again:", error);
 		}
 	};
 	const suspend = () => {
@@ -215,10 +298,13 @@ function startRegistration(scratch, runtime, definitions) {
 	}
 	return {
 		register,
+		refresh,
 		betweenProjects: () => between,
 		dispose
 	};
 }
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.12_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-owner.js
 /**
 * For an extension whose blocks change: call `ensure` from each `getInfo`. It registers again only
 * when the blocks or the GUI changed, or when the editors are not registered now.
@@ -248,7 +334,7 @@ function createFixedInputRegistration(scratch, definitions, { waitForProject = f
 			if (!visible.length) return;
 			activeApi = gui.blockEditors;
 			activeEditors = editors;
-			current = startRegistration(scratch, vm.runtime, visible);
+			current = startRegistration(scratch, vm.runtime, { fixedInputs: () => visible });
 		},
 		dispose() {
 			disposed = true;
@@ -471,17 +557,6 @@ function fixedInputBundle(opcode, argument) {
 block_editor_fixed_inputs_schema_default.$defs;
 //#endregion
 //#region src/fixed-input-editors.ts
-var existingNumber = (value) => {
-	if (typeof value !== "number" && typeof value !== "string" || typeof value === "string" && value.trim() === "") throw new TypeError("Expected a numeric literal.");
-	const number = Number(value);
-	if (!Number.isFinite(number)) throw new TypeError("Expected a finite number.");
-	return number;
-};
-var newNumber = (value) => {
-	const parsed = parseFixedNumberInput(value);
-	if (parsed.kind !== "valid") throw new TypeError("Invalid new numeric input.");
-	return parsed.token;
-};
 var aliases = {
 	"setRecognitionMode.MODE": {
 		"pose": "pose",
@@ -575,35 +650,18 @@ var aliases = {
 		"javascript": "cpu"
 	}
 };
-function binding(opcode, argument, values) {
-	return {
+var binding = (opcode, argument, values) => {
+	const schemaBundle = fixedInputBundle(opcode, argument);
+	return values ? fixedChoiceBinding({
 		argument,
-		schemaBundle: fixedInputBundle(opcode, argument),
-		control: values ? {
-			kind: "enum",
-			choices: values.map((value) => ({ value }))
-		} : { kind: "number" },
-		read(value) {
-			if (!values) return existingNumber(value);
-			if (typeof value !== "string") throw new TypeError("Expected a string.");
-			return projectEnum(opcode, argument, value);
-		},
-		encode(value) {
-			if (!values) return newNumber(value);
-			if (typeof value !== "string" || !values.includes(value)) throw new TypeError("Invalid selection.");
-			return value;
-		},
-		validateCandidate(value) {
-			try {
-				if (!values) existingNumber(value);
-				else if (typeof value !== "string" || !values.includes(value)) throw new TypeError("Invalid selection.");
-				return [];
-			} catch {
-				return [{ message: "Invalid fixed input." }];
-			}
-		}
-	};
-}
+		schemaBundle,
+		choices: values.map((value) => ({ value })),
+		normalize: (value) => projectEnum(opcode, argument, value)
+	}) : fixedNumberBinding({
+		argument,
+		schemaBundle
+	});
+};
 function projectEnum(opcode, argument, value) {
 	const key = `${opcode}.${argument}`;
 	const token = argument === "POSITION" ? value : value.trim().toLowerCase();
@@ -1466,7 +1524,7 @@ function confidenceMultiplier(value) {
 //#region src/package-metadata.ts
 var packageMetadata = {
 	"name": "@kubohiroya/turbowarp-teachable-machine",
-	"version": "4.6.4",
+	"version": "4.6.6",
 	"devDependencies": {
 		"@tensorflow/tfjs": "4.22.0",
 		"@tensorflow/tfjs-backend-wasm": "4.22.0",

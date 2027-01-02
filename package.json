@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-teachable-machine",
-  "version": "4.6.4",
+  "version": "4.6.6",
   "description": "A TurboWarp extension for recognition using Teachable Machine pose, image, and audio models.",
   "author": {
     "name": "Hiroya Kubo",
@@ -87,6 +87,7 @@
   },
   "devDependencies": {
     "@kubohiroya/turbowarp-camera-source": "^0.27.0",
+    "@kubohiroya/turbowarp-extension-data-editor": "^0.13.12",
     "@kubohiroya/turbowarp-extension-manifest": "^0.11.0",
     "@kubohiroya/turbowarp-extension-tools": "^0.1.2",
     "@kubohiroya/vite-plugin-turbowarp-extension": "^1.1.0",
@@ -98,10 +99,10 @@
     "@tensorflow/tfjs-backend-wasm": "4.22.0",
     "@tensorflow/tfjs-backend-webgpu": "4.22.0",
     "@types/node": "^22.20.1",
+    "esbuild": "^0.28.1",
     "typescript": "^5.9.3",
     "vite": "^8.2.2",
-    "vitest": "^4.0.14",
-    "@kubohiroya/turbowarp-extension-data-editor": "^0.13.8"
+    "vitest": "^4.0.14"
   },
   "keywords": [
     "turbowarp",

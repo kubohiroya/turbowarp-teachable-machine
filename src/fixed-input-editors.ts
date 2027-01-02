@@ -1,19 +1,7 @@
-import {createFixedInputRegistration, parseFixedNumberInput} from '@kubohiroya/turbowarp-extension-data-editor';
-import type {FixedInputBinding, FixedInputEditorOptions, JsonValue, LiteralValue} from '@kubohiroya/turbowarp-extension-data-editor';
+import {createFixedInputRegistration, fixedChoiceBinding, fixedNumberBinding} from '@kubohiroya/turbowarp-extension-data-editor';
+import type {FixedInputBinding, FixedInputEditorOptions} from '@kubohiroya/turbowarp-extension-data-editor';
 import {fixedInputBundle} from './fixed-input-schema.js';
 
-const existingNumber = (value: LiteralValue): number => {
-  if ((typeof value !== 'number' && typeof value !== 'string') ||
-      (typeof value === 'string' && value.trim() === '')) throw new TypeError('Expected a numeric literal.');
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new TypeError('Expected a finite number.');
-  return number;
-};
-const newNumber = (value: JsonValue): string => {
-  const parsed = parseFixedNumberInput(value);
-  if (parsed.kind !== 'valid') throw new TypeError('Invalid new numeric input.');
-  return parsed.token;
-};
 const aliases: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   "setRecognitionMode.MODE": {
     "pose": "pose",
@@ -108,27 +96,12 @@ const aliases: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   }
 };
 
-function binding(opcode: string, argument: string, values?: readonly string[]): FixedInputBinding {
-  return {argument, schemaBundle: fixedInputBundle(opcode, argument),
-    control: values ? {kind: 'enum', choices: values.map(value => ({value}))} : {kind: 'number'},
-    read(value) {
-      if (!values) return existingNumber(value);
-      if (typeof value !== 'string') throw new TypeError('Expected a string.');
-      return projectEnum(opcode, argument, value);
-    },
-    encode(value) {
-      if (!values) return newNumber(value);
-      if (typeof value !== 'string' || !values.includes(value)) throw new TypeError('Invalid selection.');
-      return value;
-    },
-    validateCandidate(value) {
-      try {
-        if (!values) existingNumber(value);
-        else if (typeof value !== 'string' || !values.includes(value)) throw new TypeError('Invalid selection.');
-        return [];
-      } catch {return [{message: 'Invalid fixed input.'}];}
-    }};
-}
+const binding = (opcode: string, argument: string, values?: readonly string[]): FixedInputBinding => {
+  const schemaBundle = fixedInputBundle(opcode, argument);
+  return values
+    ? fixedChoiceBinding({argument, schemaBundle, choices: values.map(value => ({value})), normalize: value => projectEnum(opcode, argument, value)})
+    : fixedNumberBinding({argument, schemaBundle});
+};
 
 function projectEnum(opcode: string, argument: string, value: string): string {
   const key = `${opcode}.${argument}`;

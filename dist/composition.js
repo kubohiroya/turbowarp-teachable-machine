@@ -110,6 +110,167 @@ function requireComputeMode(value) {
 	return mode;
 }
 //#endregion
+//#region src/palette.ts
+var PALETTE = [
+	{
+		label: "Prepare",
+		labelJa: "準備する",
+		opcodes: [
+			"setRecognitionMode",
+			"setModelURL",
+			"loadModel",
+			"startCamera",
+			"stopCamera"
+		]
+	},
+	{
+		label: "Recognize",
+		labelJa: "認識する",
+		opcodes: [
+			"startRecognition",
+			"stopRecognition",
+			"currentPoseReporter",
+			"scoreReporter",
+			"poseScoreReporter",
+			"isPose"
+		]
+	},
+	{
+		label: "Camera picture",
+		labelJa: "カメラの映像",
+		opcodes: [
+			"showPreview",
+			"hidePreview",
+			"setPreviewOpacity"
+		]
+	},
+	{
+		label: "When something goes wrong",
+		labelJa: "うまくいかないとき",
+		opcodes: ["lastErrorReporter"]
+	},
+	{
+		label: "Check the state",
+		labelJa: "状態を調べる",
+		more: true,
+		opcodes: [
+			"isModelLoaded",
+			"isCameraRunning",
+			"isRecognizing",
+			"isPreviewVisible",
+			"isPoseWithThreshold",
+			"recognitionModeReporter"
+		]
+	},
+	{
+		label: "Choose a camera",
+		labelJa: "カメラを選ぶ",
+		more: true,
+		opcodes: [
+			"refreshCameraList",
+			"setCameraSelection",
+			"cameraCountReporter",
+			"cameraDeviceIdReporter",
+			"cameraDeviceNameReporter"
+		]
+	},
+	{
+		label: "Position and mirroring",
+		labelJa: "映像の位置と左右反転",
+		more: true,
+		opcodes: [
+			"setPreviewPosition",
+			"setPreviewMirroring",
+			"previewMirroringReporter",
+			"setRecognitionMirroring",
+			"recognitionMirroringReporter"
+		]
+	},
+	{
+		label: "Pose skeleton",
+		labelJa: "骨格の表示",
+		more: true,
+		opcodes: [
+			"setPoseOverlayVisibility",
+			"isPoseOverlayVisible",
+			"setPoseJointStyle",
+			"setPoseBoneStyle",
+			"setPoseOverlayMinimumConfidence",
+			"setPoseConfidenceScaling"
+		]
+	},
+	{
+		label: "Accumulated pose",
+		labelJa: "ポーズの累積判定",
+		more: true,
+		opcodes: [
+			"setAccumulatedPoseParameters",
+			"setAccumulatedPoseThreshold",
+			"resetAccumulatedPose",
+			"accumulatedPoseReporter",
+			"accumulatedScoreReporter",
+			"accumulatedPoseScoreReporter"
+		]
+	},
+	{
+		label: "Other names for labels",
+		labelJa: "ラベルの別名",
+		more: true,
+		opcodes: [
+			"addClassAlias",
+			"removeClassAlias",
+			"clearClassAliases"
+		]
+	},
+	{
+		label: "Speed and version",
+		labelJa: "計算方法・所要時間・版",
+		more: true,
+		opcodes: [
+			"setComputeMode",
+			"computeModeReporter",
+			"computeBackendReporter",
+			"cameraMsReporter",
+			"modelLoadMsReporter",
+			"firstRecognitionMsReporter",
+			"versionReporter"
+		]
+	}
+];
+/**
+* The blocks under headings, with the less common ones behind a button. `blocks` are those this extension
+* offers. One that is not shown is still declared, as a hidden one, because the VM learns the blocks of saved
+* projects from this list.
+*/
+function paletteBlocks(scratch, showsMore, blocks) {
+	const { LABEL, BUTTON } = scratch.BlockType;
+	const japanese = /^ja(?:-|$)/iu.test(scratch.translate.language ?? "");
+	const text = (en, ja) => japanese ? ja : scratch.translate(en);
+	const inSection = ({ opcodes }) => opcodes.flatMap((opcode) => blocks.filter((block) => block.opcode === opcode));
+	const sections = (more) => PALETTE.filter((section) => Boolean(section.more) === more);
+	const list = (more) => sections(more).flatMap((section) => {
+		const members = inSection(section);
+		return members.length === 0 ? [] : [...LABEL ? [{
+			blockType: LABEL,
+			text: text(section.label, section.labelJa)
+		}] : [], ...members];
+	});
+	if (!BUTTON) return [...list(false), ...list(true)];
+	const button = {
+		blockType: BUTTON,
+		func: "toggleMoreBlocks",
+		text: showsMore ? text("Hide more blocks", "詳しいブロックを隠す") : text("Show more blocks", "詳しいブロックを表示")
+	};
+	return [
+		...list(false),
+		button,
+		...showsMore ? list(true) : sections(true).flatMap(inSection).map((block) => ({
+			...block,
+			hideFromPalette: true
+		}))
+	];
+}
+//#endregion
 //#region src/config.ts
 var extensionConfig = {
 	id: "kubohiroyatm",
@@ -1802,6 +1963,7 @@ function initializeCameraReadbackContext(canvas, _tensorflowBackend) {
 var TMExtension = class {
 	classAliases = new ClassAliasMap();
 	classAliasRevision = 0;
+	showsMore = false;
 	poseOverlayViewportRevision = 0;
 	handlePosePreviewResize = () => this.updatePoseOverlayViewBox();
 	constructor(featureFlags = {}, dependencies = {}) {
@@ -1871,6 +2033,11 @@ var TMExtension = class {
 		if (this.featureFlags.temporalPoseScoring && typeof document !== "undefined") document.addEventListener("visibilitychange", this.visibilityChangeListener);
 	}
 	fixedEditors = fixedInputRegistration(typeof Scratch === "undefined" ? void 0 : Scratch);
+	/** The button under the blocks. */
+	toggleMoreBlocks() {
+		this.showsMore = !this.showsMore;
+		Scratch.vm?.extensionManager?.refreshBlocks?.(EXTENSION_ID)?.catch(() => void 0);
+	}
 	getInfo() {
 		const visibleOpcodes = block_definitions_default.blocks.filter((block) => !block.featureFlag || this.featureFlags[block.featureFlag]).map((block) => `${EXTENSION_ID}_${block.opcode}`);
 		this.fixedEditors.ensure(visibleOpcodes);
@@ -1879,7 +2046,7 @@ var TMExtension = class {
 			name: Scratch.translate(block_definitions_default.extensionName),
 			docsURI: DOCS_URI,
 			blockIconURI: BLOCK_ICON_URI,
-			blocks: block_definitions_default.blocks.filter((block) => !block.featureFlag || this.featureFlags[block.featureFlag]).map((block) => ({
+			blocks: paletteBlocks(Scratch, this.showsMore, block_definitions_default.blocks.filter((block) => !block.featureFlag || this.featureFlags[block.featureFlag]).map((block) => ({
 				opcode: block.opcode,
 				blockType: Scratch.BlockType[block.blockType],
 				text: Scratch.translate(block.text),
@@ -1889,7 +2056,7 @@ var TMExtension = class {
 					defaultValue: argument.defaultValue,
 					...argument.menu ? { menu: argument.menu } : {}
 				}])) } : {}
-			})),
+			}))),
 			menus: {
 				positionMenu: {
 					...block_definitions_default.menus.positionMenu,
